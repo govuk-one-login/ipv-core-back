@@ -3859,7 +3859,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub "${AWS::StackName}-LambdaDurationAlarm"
-      AlarmDescription: Alarm for Lambda functions running longer than 5 minutes
+      AlarmDescription: Alarm for Lambda functions running longer than 30 seconds
       ActionsEnabled: true
       AlarmActions:
         - !ImportValue di-ipv-core-notifications-WarningAlertsTopicArn
