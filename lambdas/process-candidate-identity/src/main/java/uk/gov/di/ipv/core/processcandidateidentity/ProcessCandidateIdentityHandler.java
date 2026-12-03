@@ -263,14 +263,15 @@ public class ProcessCandidateIdentityHandler
                     new AuditEventUser(userId, ipvSessionId, govukSigninJourneyId, ipAddress);
 
             return processCandidateThroughJourney(
-                    processIdentityType,
-                    ipvSessionItem,
-                    clientOAuthSessionItem,
-                    deviceInformation,
-                    ipAddress,
-                    sessionVcs,
-                    auditEventUser,
-                    currentAccountInterventionState);
+                            processIdentityType,
+                            ipvSessionItem,
+                            clientOAuthSessionItem,
+                            deviceInformation,
+                            ipAddress,
+                            sessionVcs,
+                            auditEventUser,
+                            currentAccountInterventionState)
+                    .toObjectMap();
         } catch (AccountInterventionException e) {
             ipvSessionService.invalidateSession(ipvSessionItem, "Account intervention detected");
             return JOURNEY_ACCOUNT_INTERVENTION.toObjectMap();
@@ -348,7 +349,7 @@ public class ProcessCandidateIdentityHandler
     }
 
     @SuppressWarnings("java:S107")
-    private Map<String, Object> processCandidateThroughJourney(
+    private JourneyResponse processCandidateThroughJourney(
             CandidateIdentityType processIdentityType,
             IpvSessionItem ipvSessionItem,
             ClientOAuthSessionItem clientOAuthSessionItem,
@@ -395,7 +396,7 @@ public class ProcessCandidateIdentityHandler
                             auditEventParameters);
 
             if (!isCoiCheckSuccessful) {
-                return JOURNEY_COI_CHECK_FAILED.toObjectMap();
+                return JOURNEY_COI_CHECK_FAILED;
             }
         }
 
@@ -420,7 +421,7 @@ public class ProcessCandidateIdentityHandler
                             auditEventParameters);
 
             if (failedMatchResponse != null) {
-                return failedMatchResponse.toObjectMap();
+                return failedMatchResponse;
             }
         }
 
@@ -447,7 +448,7 @@ public class ProcessCandidateIdentityHandler
                             processIdentityType,
                             auditEventParameters);
                 }
-                return journey.toObjectMap();
+                return journey;
             }
             ipvSessionService.updateIpvSession(ipvSessionItem);
         }
@@ -464,7 +465,7 @@ public class ProcessCandidateIdentityHandler
                     auditEventParameters);
         }
 
-        return JOURNEY_NEXT.toObjectMap();
+        return JOURNEY_NEXT;
     }
 
     private void storeCandidateIdentity(
