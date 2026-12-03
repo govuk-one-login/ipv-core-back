@@ -267,8 +267,6 @@ class OAuthKeyServiceTest {
             assertThrows(
                     JwksRequestTimeoutException.class,
                     () -> oAuthKeyService.getEncryptionKey(otherCriConfig));
-
-            // Assert
             verify(mockHttpClient).send(httpRequestCaptor.capture(), any());
             assertEquals(Optional.empty(), httpRequestCaptor.getValue().timeout());
         }

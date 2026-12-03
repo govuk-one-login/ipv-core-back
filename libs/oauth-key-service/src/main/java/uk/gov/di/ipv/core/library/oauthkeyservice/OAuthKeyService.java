@@ -216,7 +216,7 @@ public class OAuthKeyService {
     }
 
     private boolean isCriJwksEndpoint(Cri cri, URI jwksEndpoint) {
-        var dwpKbvConfig = configService.getOauthCriActiveConnectionConfig(cri);
-        return dwpKbvConfig != null && jwksEndpoint.equals(dwpKbvConfig.getJwksUrl());
+        var criConnectionConfig = configService.getOauthCriActiveConnectionConfig(cri);
+        return criConnectionConfig != null && jwksEndpoint.equals(criConnectionConfig.getJwksUrl());
     }
 }
