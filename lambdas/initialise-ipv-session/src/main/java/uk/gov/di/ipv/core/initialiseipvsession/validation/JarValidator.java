@@ -19,6 +19,7 @@ import uk.gov.di.ipv.core.initialiseipvsession.exception.JarValidationException;
 import uk.gov.di.ipv.core.initialiseipvsession.exception.RecoverableJarValidationException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.helpers.JwtHelper;
 import uk.gov.di.ipv.core.library.helpers.LogHelper;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
@@ -75,7 +76,7 @@ public class JarValidator {
     }
 
     public JWTClaimsSet validateRequestJwt(SignedJWT signedJWT, String clientId)
-            throws JarValidationException, ParseException {
+            throws JarValidationException, ParseException, JwksRequestTimeoutException {
         validateClientId(clientId);
         validateJWTHeader(signedJWT);
         validateSignature(signedJWT, clientId);
@@ -191,7 +192,7 @@ public class JarValidator {
     }
 
     private void validateSignature(SignedJWT signedJWT, String clientId)
-            throws JarValidationException {
+            throws JarValidationException, JwksRequestTimeoutException {
         try {
             SignedJWT concatSignatureJwt;
             if (JwtHelper.signatureIsDerFormat(signedJWT)) {
@@ -222,6 +223,12 @@ public class JarValidator {
             throw new JarValidationException(
                     OAuth2Error.INVALID_REQUEST_OBJECT.setDescription(
                             "Failed to parse JWT when attempting signature validation"));
+        } catch (JwksRequestTimeoutException e) {
+            LOGGER.error(
+                    LogHelper.buildErrorMessage(
+                                    "Timed out fetching client JWKS for signature validation", e)
+                            .with(LOG_CLIENT_ID.getFieldName(), clientId));
+            throw e;
         }
     }
 

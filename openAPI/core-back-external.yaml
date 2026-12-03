@@ -38,6 +38,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/oauthError"
+        504:
+          description: "Upstream service timed out"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/oauthError"
       x-amazon-apigateway-integration:
         type: "aws_proxy"
         httpMethod: "POST"

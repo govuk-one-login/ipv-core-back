@@ -21,11 +21,13 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import uk.gov.di.ipv.core.issueclientaccesstoken.exception.ClientAuthenticationException;
 import uk.gov.di.ipv.core.issueclientaccesstoken.persistance.item.ClientAuthJwtIdItem;
 import uk.gov.di.ipv.core.issueclientaccesstoken.service.ClientAuthJwtIdService;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.fixtures.TestFixtures;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
 import uk.gov.di.ipv.core.library.service.ConfigService;
 
 import java.net.URLEncoder;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
@@ -40,10 +42,12 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.quality.Strictness.LENIENT;
@@ -181,6 +185,26 @@ class TokenRequestValidatorTest {
                         .getMessage()
                         .contains(
                                 "The client JWT expiry date has surpassed the maximum allowed ttl value"));
+    }
+
+    @Test
+    void shouldThrowJwksRequestTimeoutExceptionIfJwksRequestTimesOut() throws Exception {
+        var timeout =
+                new JwksRequestTimeoutException(
+                        "Request to fetch JWKSet timed out",
+                        new HttpTimeoutException("request timed out"));
+        when(mockOAuthKeyService.getClientSigningKey(any(), any())).thenThrow(timeout);
+
+        var validQueryParams =
+                getValidQueryParams(generateClientAssertion(getValidClaimsSetValues()));
+
+        var exception =
+                assertThrows(
+                        JwksRequestTimeoutException.class,
+                        () -> validator.authenticateClient(queryMapToString(validQueryParams)));
+
+        assertSame(timeout, exception);
+        verify(mockClientAuthJwtIdService, never()).persistClientAuthJwtId(anyString());
     }
 
     @Test

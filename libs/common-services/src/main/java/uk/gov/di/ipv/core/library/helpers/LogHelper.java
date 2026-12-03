@@ -51,6 +51,7 @@ public class LogHelper {
         LOG_HASH_USER_ID("hashUserId"),
         LOG_IPV_SESSION_ID("ipvSessionId"),
         LOG_IS_VC_SUCCESSFUL("isVCSuccessful"),
+        LOG_JWKS_REQUEST_TIMEOUT_SECONDS("jwksRequestTimeoutSeconds"),
         LOG_JWKS_URL("jwksUrl"),
         LOG_JOURNEY_EVENT("journeyEvent"),
         LOG_JOURNEY_RESPONSE("journeyResponse"),
