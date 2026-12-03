@@ -34,6 +34,7 @@ import uk.gov.di.ipv.core.library.dto.OauthCriConfig;
 import uk.gov.di.ipv.core.library.enums.Vot;
 import uk.gov.di.ipv.core.library.exceptions.HttpResponseExceptionWithErrorBody;
 import uk.gov.di.ipv.core.library.exceptions.IpvSessionNotFoundException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.exceptions.VerifiableCredentialException;
 import uk.gov.di.ipv.core.library.gpg45.Gpg45ProfileEvaluator;
 import uk.gov.di.ipv.core.library.gpg45.Gpg45Scores;
@@ -72,6 +73,7 @@ import static uk.gov.di.ipv.core.library.domain.ErrorResponse.FAILED_TO_CONSTRUC
 import static uk.gov.di.ipv.core.library.domain.ErrorResponse.FAILED_TO_PARSE_EVIDENCE_REQUESTED;
 import static uk.gov.di.ipv.core.library.domain.ErrorResponse.FAILED_TO_PARSE_ISSUED_CREDENTIALS;
 import static uk.gov.di.ipv.core.library.domain.ErrorResponse.IPV_SESSION_NOT_FOUND;
+import static uk.gov.di.ipv.core.library.domain.ErrorResponse.JWKS_REQUEST_TIMED_OUT;
 import static uk.gov.di.ipv.core.library.domain.EvidenceRequest.SCORING_POLICY_GPG45;
 import static uk.gov.di.ipv.core.library.helpers.LogHelper.LogField.LOG_LAMBDA_RESULT;
 import static uk.gov.di.ipv.core.library.helpers.LogHelper.LogField.LOG_REDIRECT_URI;
@@ -272,6 +274,12 @@ public class BuildCriOauthRequestHandler
                     e,
                     HttpStatusCode.INTERNAL_SERVER_ERROR,
                     IPV_SESSION_NOT_FOUND);
+        } catch (JwksRequestTimeoutException e) {
+            return buildJourneyErrorResponse(
+                    "Timed out fetching CRI encryption key from JWKS endpoint",
+                    e,
+                    HttpStatusCode.GATEWAY_TIMEOUT,
+                    JWKS_REQUEST_TIMED_OUT);
         } catch (Exception e) {
             LOGGER.error(LogHelper.buildErrorMessage("Unhandled lambda exception", e));
             throw e;
@@ -333,7 +341,8 @@ public class BuildCriOauthRequestHandler
             EvidenceRequest evidenceRequest)
             throws HttpResponseExceptionWithErrorBody,
                     JOSEException,
-                    VerifiableCredentialException {
+                    VerifiableCredentialException,
+                    JwksRequestTimeoutException {
 
         var vcs =
                 sessionCredentialsService.getCredentials(ipvSessionItem.getIpvSessionId(), userId);

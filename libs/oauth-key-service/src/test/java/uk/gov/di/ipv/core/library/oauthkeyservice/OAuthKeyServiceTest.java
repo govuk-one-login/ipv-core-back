@@ -19,17 +19,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import uk.gov.di.ipv.core.library.config.domain.ClientConfig;
 import uk.gov.di.ipv.core.library.config.domain.Config;
+import uk.gov.di.ipv.core.library.domain.Cri;
 import uk.gov.di.ipv.core.library.dto.OauthCriConfig;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.service.ConfigService;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.text.ParseException;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -195,12 +199,12 @@ class OAuthKeyServiceTest {
         @ParameterizedTest
         @ValueSource(ints = {400, 500})
         void getEncryptionKeyShouldReturnExpiredCacheIfResponseErrors(int errorCode)
-                throws ParseException {
-            // Set up expired cache
+                throws Exception {
+            // Arrange - expired cache
             when(mockConfigService.getOauthKeyCacheDurationMins()).thenReturn(0L);
             oAuthKeyService.getEncryptionKey(oauthCriConfig); // First call to cache key
 
-            // Set up failed second call
+            // Arrange - failed second call
             when(mockHttpResponse.statusCode()).thenReturn(errorCode);
 
             // Act
@@ -208,6 +212,65 @@ class OAuthKeyServiceTest {
 
             // Assert
             assertEquals(RSAKey.parse(RSA_ENCRYPTION_PUBLIC_JWK), secondKey);
+        }
+    }
+
+    @Nested
+    class JwksRequestTimeout {
+        private static final String DWP_KBV_JWKS_ENDPOINT = "https://dwp-kbv.example.com/jwks";
+
+        private OauthCriConfig buildCriConfig(String jwksUrl) throws Exception {
+            return OauthCriConfig.builder()
+                    .tokenUrl(new URI(""))
+                    .credentialUrl(new URI(""))
+                    .authorizeUrl(new URI(""))
+                    .clientId("ipv-core")
+                    .signingKey("")
+                    .jwksUrl(new URI(jwksUrl))
+                    .componentId(TEST_ISSUER)
+                    .clientCallbackUrl(new URI(""))
+                    .requiresApiKey(false)
+                    .requiresAdditionalEvidence(false)
+                    .build();
+        }
+
+        @Test
+        void getEncryptionKeyShouldThrowWhenDwpKbvJwksRequestTimesOut() throws Exception {
+            // Arrange
+            var dwpKbvConfig = buildCriConfig(DWP_KBV_JWKS_ENDPOINT);
+            when(mockConfigService.getOauthCriActiveConnectionConfig(Cri.DWP_KBV))
+                    .thenReturn(dwpKbvConfig);
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenThrow(new HttpTimeoutException("request timed out"));
+
+            // Act & Assert
+            assertThrows(
+                    JwksRequestTimeoutException.class,
+                    () -> oAuthKeyService.getEncryptionKey(dwpKbvConfig));
+
+            // Assert
+            verify(mockHttpClient).send(httpRequestCaptor.capture(), any());
+            assertEquals(
+                    Optional.of(Duration.ofSeconds(5)), httpRequestCaptor.getValue().timeout());
+        }
+
+        @Test
+        void getEncryptionKeyShouldThrowWhenJwksRequestTimesOut() throws Exception {
+            // Arrange
+            when(mockConfigService.getOauthCriActiveConnectionConfig(Cri.DWP_KBV))
+                    .thenReturn(buildCriConfig(DWP_KBV_JWKS_ENDPOINT));
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenThrow(new HttpTimeoutException("request timed out"));
+            var otherCriConfig = buildCriConfig(TEST_JWKS_ENDPOINT);
+
+            // Act & Assert
+            assertThrows(
+                    JwksRequestTimeoutException.class,
+                    () -> oAuthKeyService.getEncryptionKey(otherCriConfig));
+
+            // Assert
+            verify(mockHttpClient).send(httpRequestCaptor.capture(), any());
+            assertEquals(Optional.empty(), httpRequestCaptor.getValue().timeout());
         }
     }
 
@@ -240,6 +303,21 @@ class OAuthKeyServiceTest {
 
             // Assert
             assertEquals(ECKey.parse(EC_PRIVATE_KEY_JWK), signingKey);
+        }
+
+        @Test
+        void shouldThrowWhenJwksRequestTimesOut() throws Exception {
+            // Arrange
+            when(mockConfigService.getConfiguration()).thenReturn(mockConfig);
+            when(mockConfig.getClientConfig(TEST_CLIENT_ID)).thenReturn(mockClientConfig);
+            when(mockClientConfig.getJwksUrl()).thenReturn(TEST_JWKS_ENDPOINT);
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenThrow(new HttpTimeoutException("request timed out"));
+
+            // Act & Assert
+            assertThrows(
+                    JwksRequestTimeoutException.class,
+                    () -> oAuthKeyService.getClientSigningKey(TEST_CLIENT_ID, JWS_HEADER_WITH_KID));
         }
 
         @Test
