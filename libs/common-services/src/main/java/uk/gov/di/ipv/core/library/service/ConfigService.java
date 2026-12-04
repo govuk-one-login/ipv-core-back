@@ -136,6 +136,10 @@ public abstract class ConfigService {
         return getConfiguration().getSelf().getOauthKeyCacheDurationMins();
     }
 
+    public long getJwksRequestTimeoutDurationSeconds() {
+        return getConfiguration().getSelf().getJwksRequestTimeoutDurationSeconds();
+    }
+
     public long getBearerTokenTtl() {
         return getConfiguration().getSelf().getBearerTokenTtl();
     }
