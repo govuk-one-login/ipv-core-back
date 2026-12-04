@@ -131,6 +131,11 @@ class AppConfigServiceTest {
     }
 
     @Test
+    void getJwksRequestTimeoutDurationSeconds_returnsYamlValue() {
+        assertEquals(5L, configService.getJwksRequestTimeoutDurationSeconds());
+    }
+
+    @Test
     void shouldGetBearerTokenTtl() {
         var value = configService.getBearerTokenTtl();
         assertEquals(3600L, value);
