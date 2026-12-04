@@ -9,7 +9,6 @@ import com.nimbusds.jose.jwk.RSAKey;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import uk.gov.di.ipv.core.library.annotations.ExcludeFromGeneratedCoverageReport;
-import uk.gov.di.ipv.core.library.domain.Cri;
 import uk.gov.di.ipv.core.library.dto.OauthCriConfig;
 import uk.gov.di.ipv.core.library.exceptions.ConfigException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
@@ -46,6 +45,7 @@ public class OAuthKeyService {
             new JWKMatcher.Builder().keyUse(SIGNATURE).build();
     private static final JWKMatcher ENC_USE_MATCHER =
             new JWKMatcher.Builder().keyUse(ENCRYPTION).build();
+    private static final Duration JWKS_REQUEST_TIMEOUT = Duration.ofSeconds(5);
 
     private final ConcurrentHashMap<URI, CachedJWKSet> cachedJwkSets = new ConcurrentHashMap<>();
     private final HttpClient httpClient;
@@ -176,12 +176,13 @@ public class OAuthKeyService {
             throws IOException, ParseException, ConfigException, JwksRequestTimeoutException {
         try {
             LOGGER.info(LogHelper.buildLogMessage("Retrieving JWKSet from well-known endpoint"));
-            var requestBuilder = HttpRequest.newBuilder().uri(jwksEndpoint).GET();
-            if (isCriJwksEndpoint(Cri.DWP_KBV, jwksEndpoint)) {
-                requestBuilder.timeout(Duration.ofSeconds(5));
-            }
-            var httpResponse =
-                    httpClient.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
+            var request =
+                    HttpRequest.newBuilder()
+                            .uri(jwksEndpoint)
+                            .timeout(JWKS_REQUEST_TIMEOUT)
+                            .GET()
+                            .build();
+            var httpResponse = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
             if (httpResponse.statusCode() != SC_OK) {
                 LOGGER.error(
@@ -194,11 +195,7 @@ public class OAuthKeyService {
             return JWKSet.parse(httpResponse.body());
         } catch (HttpTimeoutException e) {
             LOGGER.error(
-                    LogHelper.buildErrorMessage(
-                                    isCriJwksEndpoint(Cri.DWP_KBV, jwksEndpoint)
-                                            ? "DWP KBV JWKS request timed out"
-                                            : "JWKS request timed out",
-                                    e)
+                    LogHelper.buildErrorMessage("JWKS request timed out", e)
                             .with(LOG_JWKS_URL.getFieldName(), jwksEndpoint));
             throw new JwksRequestTimeoutException("Request to fetch JWKSet timed out", e);
         } catch (IOException | java.text.ParseException e) {
@@ -213,10 +210,5 @@ public class OAuthKeyService {
                             .with(LOG_JWKS_URL.getFieldName(), jwksEndpoint));
             throw new ConfigException("Interrupted while trying to fetch JWKSet");
         }
-    }
-
-    private boolean isCriJwksEndpoint(Cri cri, URI jwksEndpoint) {
-        var criConnectionConfig = configService.getOauthCriActiveConnectionConfig(cri);
-        return criConnectionConfig != null && jwksEndpoint.equals(criConnectionConfig.getJwksUrl());
     }
 }
