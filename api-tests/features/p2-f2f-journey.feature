@@ -145,6 +145,41 @@ Feature: P2 F2F journey
       Then I am issued a 'P2' identity
       And I have a stored identity record with a 'P2' max vot
 
+    Scenario: Unsuccessful P2 identity via F2F with initial name correlation fail and failure on return
+      Given I activate the 'openBankingDisabled,f2fRetry' feature set
+      # Initial journey
+      When I start a new 'high-medium-confidence' journey
+      Then I get a 'live-in-uk' page response
+      When I submit a 'uk' event
+      Then I get a 'page-ipv-identity-document-start' page response
+      When I submit an 'end' event
+      Then I get a 'page-ipv-identity-postoffice-start' page response
+      When I submit a 'next' event
+      Then I get a 'claimedIdentity' CRI response
+      When I submit 'kenneth-current' details to the CRI stub
+      Then I get an 'address' CRI response
+      When I submit 'kenneth-current' details to the CRI stub
+      Then I get a 'fraud' CRI response
+      When I submit 'kenneth-score-2' details with attributes to the CRI stub
+        | Attribute          | Values                   |
+        | evidence_requested | {"identityFraudScore":2} |
+      Then I get a 'f2f' CRI response
+      When I submit 'kenny-passport-valid' details with attributes to the async CRI stub
+        | Attribute          | Values                                      |
+        | evidence_requested | {"scoringPolicy":"gpg45","strengthScore":3} |
+      Then I get a 'page-face-to-face-handoff' page response
+
+      # First return journey fails and drops out immediately after fraud check
+      When I start new 'high-medium-confidence' journeys ignoring 'page-ipv-pending' page responses until I get a 'fraud' CRI response
+      When I submit 'kenny-score-0-non-breaching' details with attributes to the CRI stub
+        | Attribute          | Values                   |
+        | evidence_requested | {"identityFraudScore":2} |
+      Then I get a 'pyi-f2f-technical' page response
+
+      # Second return journey
+      When I start a new 'high-medium-confidence' journey
+      Then I get a 'live-in-uk' page response
+
     Scenario: Unsuccessful P2 identity via F2F with initial DoB correlation fail
       Given I activate the 'openBankingDisabled,f2fRetry' feature set
       # Initial journey
@@ -575,6 +610,42 @@ Feature: P2 F2F journey
       When I use the OAuth response to get my identity
       Then I am issued a 'P2' identity
       And I have a stored identity record with a 'P2' max vot
+
+    Scenario: Unsuccessful P2 identity via F2F with initial name correlation fail and failure on return
+      Given I activate the 'openBankingEnabled,f2fRetry' feature set
+      # Initial journey
+      When I start a new 'high-medium-confidence' journey
+      Then I get a 'live-in-uk' page response
+      When I submit a 'uk' event
+      Then I get a 'page-ipv-identity-document-start' page response
+      When I submit an 'end' event
+      Then I get a 'page-ipv-identity-postoffice-start' page response
+      When I submit a 'next' event
+      Then I get a 'claimedIdentity' CRI response
+      When I submit 'kenneth-current' details to the CRI stub
+      Then I get an 'address' CRI response
+      When I submit 'kenneth-current' details to the CRI stub
+      Then I get a 'fraud' CRI response
+      When I submit 'kenneth-score-2' details with attributes to the CRI stub
+        | Attribute          | Values                   |
+        | evidence_requested | {"identityFraudScore":2} |
+      Then I get a 'f2f' CRI response
+      When I submit 'kenny-passport-valid' details with attributes to the async CRI stub
+        | Attribute          | Values                                      |
+        | evidence_requested | {"scoringPolicy":"gpg45","strengthScore":3} |
+      Then I get a 'page-face-to-face-handoff' page response
+
+      # First return journey fails and drops out immediately after fraud check
+      When I start new 'high-medium-confidence' journeys ignoring 'page-ipv-pending' page responses until I get a 'fraud' CRI response
+
+      When I submit 'kenny-score-0-non-breaching' details with attributes to the CRI stub
+        | Attribute          | Values                   |
+        | evidence_requested | {"identityFraudScore":2} |
+      Then I get a 'pyi-f2f-technical' page response
+
+      # Second return journey
+      When I start a new 'high-medium-confidence' journey
+      Then I get a 'live-in-uk' page response
 
     Scenario: Unsuccessful P2 identity via F2F with initial DoB correlation fail
       Given I activate the 'openBankingEnabled,f2fRetry' feature set
