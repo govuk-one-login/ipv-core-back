@@ -12,7 +12,7 @@ Metadata:
 
 Globals:
   Function:
-    Timeout: 40
+    Timeout: 25
     SnapStart:
       ApplyOn: PublishedVersions
     Architectures:
@@ -3859,21 +3859,48 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub "${AWS::StackName}-LambdaDurationAlarm"
-      AlarmDescription: Alarm for Lambda functions running longer than 30 seconds
+      AlarmDescription: Alarm for Lambda functions running longer than 25 seconds
       ActionsEnabled: true
       AlarmActions:
         - !ImportValue di-ipv-core-notifications-WarningAlertsTopicArn
       OKActions:
         - !ImportValue di-ipv-core-notifications-WarningAlertsTopicArn
-      MetricName: Duration
-      Namespace: AWS/Lambda
-      Statistic: Maximum
-      Period: 60
       EvaluationPeriods: 5
       DatapointsToAlarm: 3
-      Threshold: 30000 #30k milliseconds = 30 seconds
-      ComparisonOperator: GreaterThanThreshold
+      Threshold: 25000
+      ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
+      Metrics:
+        - Id: stack_durations
+          Expression: !Sub >-
+            SELECT MAX(Duration) FROM SCHEMA("AWS/Lambda", FunctionName) WHERE FunctionName != '${ProcessAsyncCriCredentialFunction}' GROUP BY FunctionName ORDER BY MAX() DESC
+          Label: All lambdas excluding the ProcessAsyncCriCredentialFunction which runs to 30s
+          Period: 60
+          ReturnData: true
+
+  ProcessAsyncCriCredentialFunctionLambdaDurationAlarm:
+    Condition: IsNotDevelopment
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-ProcessAsyncCriCredentialFunctionLambdaDurationAlarm"
+      AlarmDescription: !Sub Alarm for the ${ProcessAsyncCriCredentialFunction} running longer than 30 seconds
+      ActionsEnabled: true
+      AlarmActions:
+        - !ImportValue di-ipv-core-notifications-WarningAlertsTopicArn
+      OKActions:
+        - !ImportValue di-ipv-core-notifications-WarningAlertsTopicArn
+      EvaluationPeriods: 5
+      DatapointsToAlarm: 3
+      Threshold: 30000
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: stack_durations
+          Expression: !Sub >-
+            SELECT MAX(Duration) FROM SCHEMA("AWS/Lambda", FunctionName) WHERE FunctionName = '${ProcessAsyncCriCredentialFunction}' GROUP BY FunctionName ORDER BY MAX() DESC
+          Label: ProcessAsyncCriCredentialFunction which runs to 30s
+          Period: 60
+          ReturnData: true
 
   DwpKbvCriReturnRateAlarm:
     Condition: IsNotDevelopment
