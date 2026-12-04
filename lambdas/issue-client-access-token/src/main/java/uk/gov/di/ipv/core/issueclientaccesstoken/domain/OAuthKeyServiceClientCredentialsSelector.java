@@ -10,6 +10,7 @@ import com.nimbusds.oauth2.sdk.auth.verifier.InvalidClientException;
 import com.nimbusds.oauth2.sdk.id.ClientID;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
 
 import java.security.PublicKey;
@@ -61,6 +62,9 @@ public class OAuthKeyServiceClientCredentialsSelector implements ClientCredentia
             throw new InvalidClientException(
                     String.format(
                             "Invalid client configuration for '%s': %s", clientId, e.getMessage()));
+        } catch (JwksRequestTimeoutException e) {
+            throw new InvalidClientException(
+                    String.format("Timed out fetching JWKS for client ID '%s'", clientId));
         }
     }
 }

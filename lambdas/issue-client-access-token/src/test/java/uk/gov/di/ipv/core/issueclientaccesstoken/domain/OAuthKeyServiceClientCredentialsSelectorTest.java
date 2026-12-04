@@ -13,8 +13,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
 
+import java.net.http.HttpTimeoutException;
 import java.security.PublicKey;
 
 import static com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod.CLIENT_SECRET_JWT;
@@ -78,15 +80,43 @@ class OAuthKeyServiceClientCredentialsSelectorTest {
     }
 
     @Test
-    void selectPublicKeysShouldThrowIfOAuthKeyServiceThrows() {
+    void selectPublicKeysShouldThrowIfOAuthKeyServiceThrows() throws Exception {
+        // Arrange
         when(mockOAuthKeyService.getClientSigningKey(eq(TEST_CLIENT_ID), any()))
                 .thenThrow(new ConfigParseException("oops"));
 
+        // Act & Assert
         assertThrows(
                 InvalidClientException.class,
                 () ->
                         keySelector.selectPublicKeys(
                                 new ClientID(TEST_CLIENT_ID), null, JWS_HEADER, false, null));
+    }
+
+    @Test
+    void selectPublicKeysShouldThrowInvalidClientExceptionIfJwksRequestTimesOut() throws Exception {
+        // Arrange
+        when(mockOAuthKeyService.getClientSigningKey(eq(TEST_CLIENT_ID), any()))
+                .thenThrow(
+                        new JwksRequestTimeoutException(
+                                "Request to fetch JWKSet timed out",
+                                new HttpTimeoutException("request timed out")));
+
+        // Act
+        var exception =
+                assertThrows(
+                        InvalidClientException.class,
+                        () ->
+                                keySelector.selectPublicKeys(
+                                        new ClientID(TEST_CLIENT_ID),
+                                        null,
+                                        JWS_HEADER,
+                                        false,
+                                        null));
+
+        // Assert
+        assertEquals(
+                "Timed out fetching JWKS for client ID 'test-client-id'", exception.getMessage());
     }
 
     @Test
