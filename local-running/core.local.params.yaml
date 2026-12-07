@@ -22,6 +22,7 @@ core:
     sessionCredentialTtl: 3600
     authCodeExpirySeconds: 3600
     oauthKeyCacheDurationMins: 5
+    jwksRequestTimeoutDurationSeconds: 5
     # Test CI scoring values
     ciScoringConfig:
       - ci: "NON-BREACHING"
