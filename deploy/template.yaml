@@ -12,7 +12,7 @@ Metadata:
 
 Globals:
   Function:
-    Timeout: 40
+    Timeout: 25
     SnapStart:
       ApplyOn: PublishedVersions
     Architectures:
@@ -3859,7 +3859,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub "${AWS::StackName}-LambdaDurationAlarm"
-      AlarmDescription: Alarm for Lambda functions running longer than 30 seconds
+      AlarmDescription: Alarm for Lambda functions running longer than 20 seconds
       ActionsEnabled: true
       AlarmActions:
         - !ImportValue di-ipv-core-notifications-WarningAlertsTopicArn
@@ -3871,7 +3871,7 @@ Resources:
       Period: 60
       EvaluationPeriods: 5
       DatapointsToAlarm: 3
-      Threshold: 30000 #30k milliseconds = 30 seconds
+      Threshold: 20000 #20k milliseconds = 20 seconds
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
 
