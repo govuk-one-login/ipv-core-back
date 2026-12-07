@@ -316,10 +316,19 @@ public abstract class ConfigService {
     }
 
     public static Config generateConfiguration(String yaml) {
+        if (yaml == null) {
+            throw new IllegalArgumentException("Missing Core config.");
+        }
         try {
-            var core = YAML_OBJECT_MAPPER.readTree(yaml).get(CORE);
-            if (core == null) throw new IllegalArgumentException("Missing Core config.");
-            return OBJECT_MAPPER.treeToValue(core, Config.class);
+            var core = YAML_OBJECT_MAPPER.readTree(yaml).path(CORE);
+            if (core.isMissingNode() || core.isNull()) {
+                throw new IllegalArgumentException("Missing Core config.");
+            }
+            var config = OBJECT_MAPPER.treeToValue(core, Config.class);
+            if (config == null) {
+                throw new IllegalArgumentException("Core config could not be parsed.");
+            }
+            return config;
         } catch (IOException e) {
             throw new IllegalArgumentException("Could not load parameters yaml", e);
         }

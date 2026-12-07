@@ -2,6 +2,9 @@ package uk.gov.di.ipv.core.library.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.di.ipv.core.library.testdata.CommonData;
 
@@ -52,13 +55,22 @@ class ConfigServiceTest {
         assertEquals("Could not load parameters yaml", exception.getMessage());
     }
 
-    @Test
-    void generateConfigurationThrowsWhenConfigIsEmpty() {
-        String yamlContent = "";
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(
+            strings = {
+                "",
+                "other: value",
+                "Core:\n  self: {}",
+                "core:",
+                "- core",
+                "random invalid text"
+            })
+    void generateConfigurationThrowsWhenCoreConfigIsMissing(String yaml) {
         var exception =
                 assertThrows(
                         IllegalArgumentException.class,
-                        () -> ConfigService.generateConfiguration(yamlContent));
+                        () -> ConfigService.generateConfiguration(yaml));
         assertEquals("Missing Core config.", exception.getMessage());
     }
 }
