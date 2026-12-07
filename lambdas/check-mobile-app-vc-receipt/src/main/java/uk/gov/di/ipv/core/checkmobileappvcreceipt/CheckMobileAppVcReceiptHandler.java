@@ -128,7 +128,10 @@ public class CheckMobileAppVcReceiptHandler
                     e, HttpStatusCode.BAD_REQUEST, ErrorResponse.IPV_SESSION_NOT_FOUND);
         } catch (IpvSessionExpiredException e) {
             return buildErrorResponse(
-                    e, HttpStatusCode.BAD_REQUEST, ErrorResponse.IPV_SESSION_ITEM_EXPIRED);
+                    e,
+                    HttpStatusCode.BAD_REQUEST,
+                    ErrorResponse.IPV_SESSION_ITEM_EXPIRED,
+                    Level.WARN);
         } catch (InvalidCriResponseException e) {
             return handleInvalidCriResponseException(e);
         } catch (CredentialParseException e) {

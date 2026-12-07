@@ -170,7 +170,7 @@ public class CriCheckingService {
             case OAuth2Error.TEMPORARILY_UNAVAILABLE_CODE -> JOURNEY_TEMPORARILY_UNAVAILABLE;
             case OAuth2Error.INVALID_REQUEST_CODE -> JOURNEY_INVALID_REQUEST;
             default -> {
-                LOGGER.error(
+                LOGGER.warn(
                         LogHelper.buildErrorMessage(
                                 "Unexpected OAuth error received from CRI",
                                 errorDescription,
