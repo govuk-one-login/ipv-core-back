@@ -200,33 +200,39 @@ class AppConfigServiceTest {
         var e =
                 assertThrows(
                         ConfigParameterNotFoundException.class,
-                        // CIMIT is null responce as it doesn't live under credential issuers
+                        // CIMIT is null response as it doesn't live under credential issuers
                         () -> configService.getAllowedSharedAttributes(CIMIT));
         assertEquals("Parameter not found in config: credentialIssuers/cimit", e.getMessage());
     }
 
     @Test
     void getActiveConnection_throwsWhenCriNotConfigured() {
-        assertThrows(
-                ConfigParameterNotFoundException.class,
-                // CIMIT is null responce as it doesn't live under credential issuers
-                () -> configService.getActiveConnection(CIMIT));
+        var e =
+                assertThrows(
+                        ConfigParameterNotFoundException.class,
+                        // CIMIT is null response as it doesn't live under credential issuers
+                        () -> configService.getActiveConnection(CIMIT));
+        assertEquals("Parameter not found in config: credentialIssuers/cimit", e.getMessage());
     }
 
     @Test
     void getOauthCriConfigForConnection_throwsWhenCriNotConfigured() {
-        assertThrows(
-                ConfigParameterNotFoundException.class,
-                // CIMIT is null responce as it doesn't live under credential issuers
-                () -> configService.getOauthCriConfigForConnection("stub", CIMIT));
+        var e =
+                assertThrows(
+                        ConfigParameterNotFoundException.class,
+                        // CIMIT is null response as it doesn't live under credential issuers
+                        () -> configService.getOauthCriConfigForConnection("stub", CIMIT));
+        assertEquals("Parameter not found in config: credentialIssuers/cimit", e.getMessage());
     }
 
     @Test
     void getRestCriConfigForConnection_throwsWhenCriNotConfigured() {
-        assertThrows(
-                ConfigParameterNotFoundException.class,
-                // CIMIT is null responce as it doesn't live under credential issuers config
-                () -> configService.getRestCriConfigForConnection("stub", CIMIT));
+        var e =
+                assertThrows(
+                        ConfigParameterNotFoundException.class,
+                        // CIMIT is null response as it doesn't live under credential issuers config
+                        () -> configService.getRestCriConfigForConnection("stub", CIMIT));
+        assertEquals("Parameter not found in config: credentialIssuers/cimit", e.getMessage());
     }
 
     @Test
