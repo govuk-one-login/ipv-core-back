@@ -210,7 +210,7 @@ public class IssueClientAccessTokenHandler
             ErrorObject error =
                     OAuth2Error.INVALID_GRANT.setDescription(AUTH_CODE_USED_TOO_MANY_TIMES);
 
-            LOGGER.error(LogHelper.buildErrorMessage(AUTH_CODE_USED_TOO_MANY_TIMES, error));
+            LOGGER.warn(LogHelper.buildErrorMessage(AUTH_CODE_USED_TOO_MANY_TIMES, error));
 
             return ApiGatewayResponseGenerator.proxyJsonResponse(
                     error.getHTTPStatusCode(), error.toJSONObject());
