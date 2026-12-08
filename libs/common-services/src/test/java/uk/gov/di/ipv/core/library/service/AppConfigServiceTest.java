@@ -22,6 +22,7 @@ import uk.gov.di.ipv.core.library.config.ConfigurationVariable;
 import uk.gov.di.ipv.core.library.config.EnvironmentVariable;
 import uk.gov.di.ipv.core.library.dto.OauthCriConfig;
 import uk.gov.di.ipv.core.library.dto.RestCriConfig;
+import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
 import uk.gov.di.ipv.core.library.persistence.item.CriOAuthSessionItem;
 import uk.gov.di.ipv.core.library.testdata.CommonData;
 import uk.org.webcompere.systemstubs.environment.EnvironmentVariables;
@@ -42,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static uk.gov.di.ipv.core.library.domain.Cri.ADDRESS;
+import static uk.gov.di.ipv.core.library.domain.Cri.CIMIT;
 import static uk.gov.di.ipv.core.library.domain.Cri.DCMAW;
 import static uk.gov.di.ipv.core.library.domain.Cri.PASSPORT;
 import static uk.gov.di.ipv.core.library.fixtures.TestFixtures.EC_PRIVATE_KEY_JWK;
@@ -191,6 +193,40 @@ class AppConfigServiceTest {
     @Test
     void getAllowedSharedAttributes_returnsConfiguredList() {
         assertEquals("name,birthDate,address", configService.getAllowedSharedAttributes(ADDRESS));
+    }
+
+    @Test
+    void getAllowedSharedAttributes_throwsWhenCriNotConfigured() {
+        var e =
+                assertThrows(
+                        ConfigParameterNotFoundException.class,
+                        // CIMIT is null responce as it doesn't live under credential issuers
+                        () -> configService.getAllowedSharedAttributes(CIMIT));
+        assertEquals("Parameter not found in config: credentialIssuers/cimit", e.getMessage());
+    }
+
+    @Test
+    void getActiveConnection_throwsWhenCriNotConfigured() {
+        assertThrows(
+                ConfigParameterNotFoundException.class,
+                // CIMIT is null responce as it doesn't live under credential issuers
+                () -> configService.getActiveConnection(CIMIT));
+    }
+
+    @Test
+    void getOauthCriConfigForConnection_throwsWhenCriNotConfigured() {
+        assertThrows(
+                ConfigParameterNotFoundException.class,
+                // CIMIT is null responce as it doesn't live under credential issuers
+                () -> configService.getOauthCriConfigForConnection("stub", CIMIT));
+    }
+
+    @Test
+    void getRestCriConfigForConnection_throwsWhenCriNotConfigured() {
+        assertThrows(
+                ConfigParameterNotFoundException.class,
+                // CIMIT is null responce as it doesn't live under credential issuers config
+                () -> configService.getRestCriConfigForConnection("stub", CIMIT));
     }
 
     @Test

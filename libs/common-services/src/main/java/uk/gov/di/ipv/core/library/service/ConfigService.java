@@ -13,11 +13,13 @@ import uk.gov.di.ipv.core.library.config.EnvironmentVariable;
 import uk.gov.di.ipv.core.library.config.FeatureFlag;
 import uk.gov.di.ipv.core.library.config.domain.CiRoutingConfig;
 import uk.gov.di.ipv.core.library.config.domain.Config;
+import uk.gov.di.ipv.core.library.config.domain.CriConnectionWrapper;
 import uk.gov.di.ipv.core.library.domain.ContraIndicatorConfig;
 import uk.gov.di.ipv.core.library.domain.Cri;
 import uk.gov.di.ipv.core.library.dto.CriConfig;
 import uk.gov.di.ipv.core.library.dto.OauthCriConfig;
 import uk.gov.di.ipv.core.library.dto.RestCriConfig;
+import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
 import uk.gov.di.ipv.core.library.helpers.LogHelper;
 import uk.gov.di.ipv.core.library.persistence.item.CriOAuthSessionItem;
@@ -161,10 +163,7 @@ public abstract class ConfigService {
     }
 
     public String getAllowedSharedAttributes(Cri cri) {
-        return getConfiguration()
-                .getCredentialIssuers()
-                .getById(cri.getId())
-                .getAllowedSharedAttributes();
+        return getCriWrapper(cri).getAllowedSharedAttributes();
     }
 
     public String getValidScopes(String clientId) {
@@ -220,26 +219,25 @@ public abstract class ConfigService {
 
     public OauthCriConfig getOauthCriConfigForConnection(String connection, Cri cri) {
         return OBJECT_MAPPER.convertValue(
-                getConfiguration()
-                        .getCredentialIssuers()
-                        .getById(cri.getId())
-                        .getConnections()
-                        .get(connection),
-                OauthCriConfig.class);
+                getCriWrapper(cri).getConnections().get(connection), OauthCriConfig.class);
     }
 
     public RestCriConfig getRestCriConfigForConnection(String connection, Cri cri) {
         return OBJECT_MAPPER.convertValue(
-                getConfiguration()
-                        .getCredentialIssuers()
-                        .getById(cri.getId())
-                        .getConnections()
-                        .get(connection),
-                RestCriConfig.class);
+                getCriWrapper(cri).getConnections().get(connection), RestCriConfig.class);
     }
 
     public String getActiveConnection(Cri cri) {
-        return getConfiguration().getCredentialIssuers().getById(cri.getId()).getActiveConnection();
+        return getCriWrapper(cri).getActiveConnection();
+    }
+
+    private <T extends CriConfig> CriConnectionWrapper<T> getCriWrapper(Cri cri) {
+        CriConnectionWrapper<T> wrapper =
+                getConfiguration().getCredentialIssuers().getById(cri.getId());
+        if (wrapper == null) {
+            throw new ConfigParameterNotFoundException("credentialIssuers/" + cri.getId());
+        }
+        return wrapper;
     }
 
     public Map<String, ContraIndicatorConfig> getContraIndicatorConfigMap() {
