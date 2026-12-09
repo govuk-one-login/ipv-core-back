@@ -786,24 +786,27 @@ class InitialiseIpvSessionHandlerTest {
                         EVCS_ACCESS_TOKEN_CLAIM_NAME,
                         Map.of(VALUES, List.of(TEST_EVCS_ACCESS_TOKEN))));
 
+        var claimSet =
+                new JWTClaimsSet.Builder()
+                        .expirationTime(new Date(Instant.now().plusSeconds(1000).getEpochSecond()))
+                        .issueTime(new Date())
+                        .notBeforeTime(new Date())
+                        .subject(TEST_USER_ID)
+                        .audience("test-audience")
+                        .issuer("test-issuer")
+                        .claim(RESPONSE_TYPE, "code")
+                        .claim(REDIRECT_URI, "https://example.com")
+                        .claim(STATE, "test-state")
+                        .claim(CLIENT_ID, "test-client")
+                        .claim(VTR, List.of("P2"))
+                        .claim(SCOPE, scope)
+                        .claim(REQUEST_GOV_UK_SIGN_IN_JOURNEY_ID_KEY, TEST_GOVUK_SIGNIN_JOURNEY_ID)
+                        .claim(CLAIMS, claims);
+
         if (updateIdentity != null) {
-            claims.put(UPDATE_IDENTITY, updateIdentity);
+            claimSet.claim(UPDATE_IDENTITY, updateIdentity);
         }
 
-        return new JWTClaimsSet.Builder()
-                .expirationTime(new Date(Instant.now().plusSeconds(1000).getEpochSecond()))
-                .issueTime(new Date())
-                .notBeforeTime(new Date())
-                .subject(TEST_USER_ID)
-                .audience("test-audience")
-                .issuer("test-issuer")
-                .claim(RESPONSE_TYPE, "code")
-                .claim(REDIRECT_URI, "https://example.com")
-                .claim(STATE, "test-state")
-                .claim(CLIENT_ID, "test-client")
-                .claim(VTR, List.of("P2"))
-                .claim(SCOPE, scope)
-                .claim(REQUEST_GOV_UK_SIGN_IN_JOURNEY_ID_KEY, TEST_GOVUK_SIGNIN_JOURNEY_ID)
-                .claim(CLAIMS, claims);
+        return claimSet;
     }
 }

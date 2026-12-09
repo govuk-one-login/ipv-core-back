@@ -9,8 +9,8 @@
   "email_address": "dev-platform-testing@digital.cabinet-office.gov.uk",
   "vtr": ["P2"],
   "scope": "openid phone email",
+  "update_identity": true,
   "claims": {
-    "update_identity": true,
     "userinfo": {
       "https://vocab.account.gov.uk/v1/coreIdentityJWT": {
         "essential": true
