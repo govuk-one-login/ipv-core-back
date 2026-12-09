@@ -131,7 +131,7 @@ public class CheckMobileAppVcReceiptHandler
                     e,
                     HttpStatusCode.BAD_REQUEST,
                     ErrorResponse.IPV_SESSION_ITEM_EXPIRED,
-                    Level.WARN);
+                    Level.INFO);
         } catch (InvalidCriResponseException e) {
             return handleInvalidCriResponseException(e);
         } catch (CredentialParseException e) {
@@ -220,7 +220,6 @@ public class CheckMobileAppVcReceiptHandler
         LogHelper.attachFeatureSetToLogs(request.getFeatureSet());
 
         if (ipvSessionService.checkIfSessionExpired(ipvSessionItem)) {
-            LOGGER.info(LogHelper.buildLogMessage("Ipv Session expired."));
             throw new IpvSessionExpiredException(ErrorResponse.IPV_SESSION_ITEM_EXPIRED);
         }
 
