@@ -73,7 +73,7 @@ class JarValidatorTest {
     private static final String CLIENT_ID_CLAIM = "test-client-id";
     private static final String REDIRECT_URI_CLAIM = "https://example.com";
     private static final String STATE_CLAIM = "af0ifjsldkj";
-    private static final String SCOPE_CLAIM = "test-scope";
+    private static final String SCOPE_CLAIM = "openid phone email";
 
     @Mock private ConfigService configService;
     @Mock private JWEDecrypter jweDecrypter;
@@ -736,7 +736,6 @@ class JarValidatorTest {
         validClaims.put("client_id", CLIENT_ID_CLAIM);
         validClaims.put("redirect_uri", REDIRECT_URI_CLAIM);
         validClaims.put("state", STATE_CLAIM);
-        validClaims.put("scope", "openid phone email");
         validClaims.put(
                 CLAIMS_CLAIM,
                 new JarClaims(
