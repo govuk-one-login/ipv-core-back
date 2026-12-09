@@ -435,14 +435,6 @@ Resources:
         - !Sub /aws/apigateway/${AWS::StackName}-CoreBackPrivate-API-GW-AccessLogs
       RetentionInDays: 180
 
-  IPVCorePrivateAPILogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref IPVCorePrivateAPILogGroup
-
   IPVCoreInternalTestingApi:
     Type: AWS::Serverless::Api
     Condition: IsTestApiEnv
@@ -673,14 +665,6 @@ Resources:
         - !Sub /aws/apigateway/${AWS::StackName}-CoreBackExternal-API-GW-AccessLogs
       RetentionInDays: 180
 
-  IPVCoreExternalAPILogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref IPVCoreExternalAPILogGroup
-
   ExternalApiGatewayS3Role:
     Type: 'AWS::IAM::Role'
     Properties:
@@ -854,14 +838,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/manual-f2f-pending-reset-${Environment}"
 
-  ManualF2fPendingResetFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref ManualF2fPendingResetFunctionLogGroup
-
   ManualF2fPendingResetFunctionManagedPolicy:
     Type: AWS::IAM::ManagedPolicy
     Condition: IsBuildStagingProd
@@ -954,14 +930,6 @@ Resources:
         - !Sub /aws/vendedlogs/apigateway/${AWS::StackName}-CoreBackAnalytics-API-GW-AccessLogs
         - !Sub /aws/apigateway/${AWS::StackName}-CoreBackAnalytics-API-GW-AccessLogs
       RetentionInDays: 30
-
-  IPVCoreAnalyticsAPILogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref IPVCoreAnalyticsAPILogGroup
 
   IPVCoreAnalyticsAPIKey:
     Type: AWS::ApiGateway::ApiKey
@@ -1166,14 +1134,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/issue-client-access-token-${Environment}"
 
-  IssueClientAccessTokenFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref IssueClientAccessTokenFunctionLogGroup
-
   BuildClientOauthResponseFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -1260,14 +1220,6 @@ Resources:
     Properties:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/build-client-oauth-response-${Environment}"
-
-  BuildClientOauthResponseFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref BuildClientOauthResponseFunctionLogGroup
 
   InitialiseIpvSessionFunction:
     Type: AWS::Serverless::Function
@@ -1388,14 +1340,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/initialise-ipv-session-${Environment}"
 
-  InitialiseIpvSessionFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref InitialiseIpvSessionFunctionLogGroup
-
   BuildCriOauthRequestFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -1496,14 +1440,6 @@ Resources:
     Properties:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/build-cri-oauth-request-${Environment}"
-
-  BuildCriOauthRequestFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref BuildCriOauthRequestFunctionLogGroup
 
   ProcessCriCallbackFunction:
     Type: AWS::Serverless::Function
@@ -1637,14 +1573,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/process-cri-callback-${Environment}"
 
-  ProcessCriCallbackLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref ProcessCriCallbackLogGroup
-
   ProcessMobileAppCallbackFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -1750,14 +1678,6 @@ Resources:
     Properties:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/process-mobile-app-callback-${Environment}"
-
-  ProcessMobileAppCallbackLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref ProcessMobileAppCallbackLogGroup
 
   CheckMobileAppVcReceiptFunction:
     Type: AWS::Serverless::Function
@@ -1866,15 +1786,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/check-mobile-app-vc-receipt-${Environment}"
 
-  CheckMobileAppVcReceiptLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref CheckMobileAppVcReceiptLogGroup
-
-
   BuildUserIdentityFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -1981,14 +1892,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/build-user-identity-${Environment}"
 
-  BuildUserIdentityFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref BuildUserIdentityFunctionLogGroup
-
   UserReverificationFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -2085,15 +1988,6 @@ Resources:
     Properties:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/user-reverification-${Environment}"
-
-  UserReverificationFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref UserReverificationFunctionLogGroup
-
 
   JourneyEngineStepFunction:
     Type: AWS::Serverless::StateMachine
@@ -2222,14 +2116,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/states/journey-engine-step-function-${Environment}"
 
-  JourneyEngineStepFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref JourneyEngineStepFunctionLogGroup
-
   IPVProcessJourneyEventFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -2322,14 +2208,6 @@ Resources:
     Properties:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/process-journey-event-${Environment}"
-
-  IPVProcessJourneyEventFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref IPVProcessJourneyEventFunctionLogGroup
 
   BuildProvenUserIdentityDetailsFunction:
     Type: AWS::Serverless::Function
@@ -2437,15 +2315,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/build-proven-user-identity-details-${Environment}"
 
-  BuildProvenUserIdentityDetailsFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref BuildProvenUserIdentityDetailsFunctionLogGroup
-
-
   CheckExistingIdentityFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -2550,14 +2419,6 @@ Resources:
     Properties:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/check-existing-identity-${Environment}"
-
-  CheckExistingIdentityFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref CheckExistingIdentityFunctionLogGroup
 
   ProcessAsyncCriCredentialFunction:
     Type: AWS::Serverless::Function
@@ -2720,14 +2581,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/process-async-cri-credential-${Environment}"
 
-  ProcessAsyncCriCredentialFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref ProcessAsyncCriCredentialFunctionLogGroup
-
   SharedStubQueueEventSourceMapping:
     Condition: IsDevOrBuildOrStaging
     Type: AWS::Lambda::EventSourceMapping
@@ -2844,14 +2697,6 @@ Resources:
       LogGroupName: !Sub "/aws/lambda/check-gpg45-score-${Environment}"
       KmsKeyId: !GetAtt LoggingKmsKey.Arn
 
-  CheckGpg45ScoreFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref CheckGpg45ScoreFunctionLogGroup
-
   ValidateAppConfigFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -2885,14 +2730,6 @@ Resources:
       RetentionInDays: 30
       LogGroupName: !Sub "/aws/lambda/validate-appconfig-${Environment}"
       KmsKeyId: !GetAtt LoggingKmsKey.Arn
-
-  ValidateAppConfigFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref ValidateAppConfigFunctionLogGroup
 
   AppConfigPipelineValidateFunctionInvokePermission:
     Type: AWS::Lambda::Permission
@@ -3000,14 +2837,6 @@ Resources:
       LogGroupName: !Sub "/aws/lambda/call-dcmaw-async-cri-${Environment}"
       KmsKeyId: !GetAtt LoggingKmsKey.Arn
 
-  CallDcmawAsyncCriFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref CallDcmawAsyncCriFunctionLogGroup
-
   ResetIdentityFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -3100,14 +2929,6 @@ Resources:
       LogGroupName: !Sub "/aws/lambda/reset-identity-${Environment}"
       KmsKeyId: !GetAtt LoggingKmsKey.Arn
 
-  ResetIdentityFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref ResetIdentityFunctionLogGroup
-
   CheckReverificationIdentityFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -3184,14 +3005,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/check-reverification-identity-${Environment}"
       KmsKeyId: !GetAtt LoggingKmsKey.Arn
-
-  CheckReverificationIdentityFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref CheckReverificationIdentityFunctionLogGroup
 
   ProcessCandidateIdentityFunction:
     Type: AWS::Serverless::Function
@@ -3301,14 +3114,6 @@ Resources:
       RetentionInDays: 180
       LogGroupName: !Sub "/aws/lambda/process-candidate-identity-${Environment}"
 
-  ProcessCandidateIdentityFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref ProcessCandidateIdentityFunctionLogGroup
-
   FetchJourneyTransitionsFunction:
     Type: AWS::Serverless::Function
     DependsOn:
@@ -3359,14 +3164,6 @@ Resources:
     Properties:
       RetentionInDays: 30
       LogGroupName: !Sub "/aws/lambda/fetch-journey-transitions-${Environment}"
-
-  FetchJourneyTransitionsFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref FetchJourneyTransitionsFunctionLogGroup
 
   FetchJourneyTransitionsFunctionPermission:
     Type: AWS::Lambda::Permission
@@ -3425,14 +3222,6 @@ Resources:
     Properties:
       RetentionInDays: 30
       LogGroupName: !Sub "/aws/lambda/fetch-system-settings-${Environment}"
-
-  FetchSystemSettingsFunctionLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    Condition: IsStagingIntProd
-    Properties:
-      DestinationArn: "arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython"
-      FilterPattern: ""
-      LogGroupName: !Ref FetchSystemSettingsFunctionLogGroup
 
   FetchSystemSettingsFunctionPermission:
     Type: AWS::Lambda::Permission
