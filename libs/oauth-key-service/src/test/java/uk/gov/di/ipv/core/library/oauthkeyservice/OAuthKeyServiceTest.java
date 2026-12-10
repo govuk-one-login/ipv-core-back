@@ -29,6 +29,7 @@ import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.service.ConfigService;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -38,11 +39,14 @@ import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -392,6 +396,152 @@ class OAuthKeyServiceTest {
             // Assert
             verify(mockHttpClient, times(2)).send(any(), any());
             assertEquals(ECKey.parse(EC_PRIVATE_KEY_JWK), secondKey);
+        }
+
+        @Test
+        void getEncryptionKeyShouldThrowWhenRetriedJwksRequestTimesOutAndNoCache()
+                throws Exception {
+            // Arrange
+            var criConfig = buildCriConfig();
+            var timeout = new HttpTimeoutException("request timed out");
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenThrow(new UncheckedIOException(timeout));
+
+            // Act
+            var exception =
+                    assertThrows(
+                            JwksRequestTimeoutException.class,
+                            () -> oAuthKeyService.getEncryptionKey(criConfig));
+
+            // Assert
+            assertEquals(timeout, exception.getCause());
+        }
+
+        @Test
+        void getClientSigningKeyShouldThrowWhenRetriedJwksRequestTimesOutAndNoCache()
+                throws Exception {
+            // Arrange
+            when(mockConfigService.getConfiguration()).thenReturn(mockConfig);
+            when(mockConfig.getClientConfig(TEST_CLIENT_ID)).thenReturn(mockClientConfig);
+            when(mockClientConfig.getJwksUrl()).thenReturn(TEST_JWKS_ENDPOINT);
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenThrow(
+                            new UncheckedIOException(
+                                    new HttpTimeoutException("request timed out")));
+
+            // Act & Assert
+            assertThrows(
+                    JwksRequestTimeoutException.class,
+                    () -> oAuthKeyService.getClientSigningKey(TEST_CLIENT_ID, JWS_HEADER_WITH_KID));
+        }
+
+        @Test
+        void getEncryptionKeyShouldReturnExpiredCacheIfRetriedJwksRequestTimesOut()
+                throws Exception {
+            // Arrange
+            var criConfig = buildCriConfig();
+            when(mockConfigService.getOauthKeyCacheDurationMins()).thenReturn(0L);
+            when(mockHttpResponse.statusCode()).thenReturn(200);
+            when(mockHttpResponse.body())
+                    .thenReturn(String.format("{\"keys\":[%s]}", RSA_ENCRYPTION_PUBLIC_JWK));
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenReturn(mockHttpResponse)
+                    .thenThrow(
+                            new UncheckedIOException(
+                                    new HttpTimeoutException("request timed out")));
+            oAuthKeyService.getEncryptionKey(criConfig); // First call to cache key
+
+            // Act
+            var secondKey = oAuthKeyService.getEncryptionKey(criConfig);
+
+            // Assert
+            verify(mockHttpClient, times(2)).send(any(), any());
+            assertEquals(RSAKey.parse(RSA_ENCRYPTION_PUBLIC_JWK), secondKey);
+        }
+
+        @Test
+        void getEncryptionKeyShouldThrowConfigParseExceptionIfUncheckedNonTimeoutIoAndNoCache()
+                throws Exception {
+            // Arrange
+            var criConfig = buildCriConfig();
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenThrow(new UncheckedIOException(new IOException("Connection reset")));
+
+            // Act & Assert
+            assertThrows(
+                    ConfigParseException.class, () -> oAuthKeyService.getEncryptionKey(criConfig));
+        }
+
+        @Test
+        @Timeout(10)
+        void concurrentCallerShouldUseJwkSetRefreshedWhileWaitingForLock() throws Exception {
+            // Arrange
+            var criConfig = buildCriConfig();
+            when(mockConfigService.getOauthKeyCacheDurationMins()).thenReturn(0L, 10L);
+            when(mockHttpResponse.statusCode()).thenReturn(200);
+            when(mockHttpResponse.body())
+                    .thenReturn(String.format("{\"keys\":[%s]}", RSA_ENCRYPTION_PUBLIC_JWK));
+
+            var firstRefreshStarted = new CountDownLatch(1);
+            var releaseFirstRefresh = new CountDownLatch(1);
+            when(mockHttpClient.<String>send(any(), any()))
+                    .thenReturn(mockHttpResponse)
+                    .thenAnswer(
+                            invocation -> {
+                                firstRefreshStarted.countDown();
+                                releaseFirstRefresh.await();
+                                return mockHttpResponse;
+                            })
+                    .thenReturn(mockHttpResponse);
+
+            oAuthKeyService.getEncryptionKey(criConfig);
+
+            var keyA = new AtomicReference<RSAKey>();
+            var keyB = new AtomicReference<RSAKey>();
+            var failure = new AtomicReference<Throwable>();
+            var threadA =
+                    new Thread(
+                            () ->
+                                    captureKey(
+                                            () -> oAuthKeyService.getEncryptionKey(criConfig),
+                                            keyA,
+                                            failure));
+            var threadB =
+                    new Thread(
+                            () ->
+                                    captureKey(
+                                            () -> oAuthKeyService.getEncryptionKey(criConfig),
+                                            keyB,
+                                            failure));
+
+            // Act
+            threadA.start();
+            firstRefreshStarted.await();
+            threadB.start();
+            while (threadB.getState() != Thread.State.BLOCKED) {
+                Thread.onSpinWait();
+            }
+            releaseFirstRefresh.countDown();
+            threadA.join();
+            threadB.join();
+
+            // Assert
+            assertNull(failure.get());
+            verify(mockHttpClient, times(2)).send(any(), any());
+            var expectedKey = RSAKey.parse(RSA_ENCRYPTION_PUBLIC_JWK);
+            assertEquals(expectedKey, keyA.get());
+            assertEquals(expectedKey, keyB.get());
+        }
+
+        private void captureKey(
+                Callable<RSAKey> call,
+                AtomicReference<RSAKey> result,
+                AtomicReference<Throwable> failure) {
+            try {
+                result.set(call.call());
+            } catch (Exception e) {
+                failure.compareAndSet(null, e);
+            }
         }
     }
 

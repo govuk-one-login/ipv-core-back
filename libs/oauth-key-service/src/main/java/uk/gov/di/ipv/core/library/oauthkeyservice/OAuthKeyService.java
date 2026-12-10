@@ -20,6 +20,7 @@ import uk.gov.di.ipv.core.library.service.ConfigService;
 import uk.gov.di.ipv.core.library.tracing.TracingHttpClient;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -136,15 +137,22 @@ public class OAuthKeyService {
     }
 
     private JWKSet getCachedJWKSet(URI jwksUrl) throws JwksRequestTimeoutException {
+        // Lock-free fast path: the common case is a fresh cache hit.
         var cachedJWKSet = cachedJwkSets.get(jwksUrl);
         if (cachedJWKSet != null && !cachedJWKSet.isExpired()) {
             return cachedJWKSet.jwkSet();
         }
-        return fetchAndCacheJWKSet(jwksUrl, cachedJWKSet);
+        return fetchAndCacheJWKSet(jwksUrl);
     }
 
-    private synchronized JWKSet fetchAndCacheJWKSet(URI jwksUrl, CachedJWKSet existingCachedJWKSet)
+    private synchronized JWKSet fetchAndCacheJWKSet(URI jwksUrl)
             throws JwksRequestTimeoutException {
+        // Re-check under the lock: another thread may have refreshed this entry while we waited.
+        var existingCachedJWKSet = cachedJwkSets.get(jwksUrl);
+        if (existingCachedJWKSet != null && !existingCachedJWKSet.isExpired()) {
+            return existingCachedJWKSet.jwkSet();
+        }
+
         try {
             var newCachedJWKSet = createCachedJWKSet(jwksUrl);
             cachedJwkSets.put(jwksUrl, newCachedJWKSet);
@@ -189,8 +197,7 @@ public class OAuthKeyService {
                             .timeout(timeoutDuration)
                             .GET()
                             .build();
-            var httpResponse = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-
+            var httpResponse = sendUnwrappingTimeout(request);
             if (httpResponse.statusCode() != SC_OK) {
                 LOGGER.error(
                         LogHelper.buildLogMessage("Error retrieving JWKS")
@@ -219,6 +226,20 @@ public class OAuthKeyService {
                     LogHelper.buildErrorMessage("Interrupted while trying to fetch JWKSet.", e)
                             .with(LOG_JWKS_URL.getFieldName(), jwksEndpoint));
             throw new ConfigException("Interrupted while trying to fetch JWKSet");
+        }
+    }
+
+    // TracingHttpClient wraps IOExceptions from its retry attempt in UncheckedIOException,
+    // so a timeout on the retry would otherwise bypass the HttpTimeoutException handling.
+    private HttpResponse<String> sendUnwrappingTimeout(HttpRequest request)
+            throws IOException, InterruptedException {
+        try {
+            return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (UncheckedIOException e) {
+            if (e.getCause() instanceof HttpTimeoutException timeoutException) {
+                throw timeoutException;
+            }
+            throw e;
         }
     }
 }

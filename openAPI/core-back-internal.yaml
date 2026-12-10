@@ -14,12 +14,6 @@ paths:
             application/json:
               schema:
                 type: "object"
-        504:
-          description: "Upstream service timed out"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/errorResponse"
       x-amazon-apigateway-integration:
         httpMethod: "POST"
         uri:
