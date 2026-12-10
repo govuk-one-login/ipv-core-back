@@ -130,14 +130,31 @@ public class InMemoryDataStore<T extends PersistenceItem> implements DataStore<T
     }
 
     private Object getAttributeValue(T item, String attributeName) {
-        String getterName =
-                "get" + Character.toUpperCase(attributeName.charAt(0)) + attributeName.substring(1);
+        List<String> getterNames =
+                Arrays.stream(attributeName.split("\\.")).map(this::toGetterName).toList();
+
         try {
-            Method getter = klass.getMethod(getterName);
-            return getter.invoke(item);
+            return resolveNestedValue(getterNames, item);
         } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
             throw new IllegalArgumentException("Could not access attribute " + attributeName, e);
         }
+    }
+
+    private Object resolveNestedValue(List<String> getterNames, Object root)
+            throws NoSuchMethodException, IllegalAccessException, InvocationTargetException {
+        Object current = root;
+        for (String getterName : getterNames) {
+            if (current == null) {
+                return null;
+            }
+            Method getter = current.getClass().getMethod(getterName);
+            current = getter.invoke(current);
+        }
+        return current;
+    }
+
+    private String toGetterName(String segment) {
+        return "get" + Character.toUpperCase(segment.charAt(0)) + segment.substring(1);
     }
 
     private T copy(T item) {
