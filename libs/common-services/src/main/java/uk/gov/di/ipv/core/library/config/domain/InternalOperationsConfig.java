@@ -35,6 +35,7 @@ public class InternalOperationsConfig {
     @NonNull Long sessionCredentialTtl;
     @NonNull Long authCodeExpirySeconds;
     @NonNull Long oauthKeyCacheDurationMins;
+    Long jwksRequestTimeoutDurationSeconds;
     @NonNull List<ContraIndicatorConfig> ciScoringConfig;
     @NonNull VotCiThresholdsConfig ciScoringThresholdByVot;
     @NonNull Map<String, @NonNull String> returnCodes;

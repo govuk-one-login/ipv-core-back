@@ -2,6 +2,8 @@ package uk.gov.di.ipv.core.library.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.di.ipv.core.library.testdata.CommonData;
 
@@ -52,13 +54,33 @@ class ConfigServiceTest {
         assertEquals("Could not load parameters yaml", exception.getMessage());
     }
 
-    @Test
-    void generateConfigurationThrowsWhenConfigIsEmpty() {
-        String yamlContent = "";
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"", "other: value", "Core:\n  self: {}", "- core", "random invalid text"})
+    void generateConfigurationThrowsWhenCoreConfigIsMissing(String yaml) {
         var exception =
                 assertThrows(
                         IllegalArgumentException.class,
-                        () -> ConfigService.generateConfiguration(yamlContent));
-        assertEquals("Missing Core config.", exception.getMessage());
+                        () -> ConfigService.generateConfiguration(yaml));
+        assertEquals("Missing core config.", exception.getMessage());
+    }
+
+    @Test
+    void generateConfigurationThrowsWhenCoreConfigIsNull() {
+        // "core:" yields a YAML null node, which Jackson maps to a null Config
+        var exception =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> ConfigService.generateConfiguration("core:"));
+        assertEquals("Could not map parameters yaml", exception.getMessage());
+    }
+
+    @Test
+    void generateConfigurationThrowsWhenProvidedYamlIsNull() {
+        var exception =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> ConfigService.generateConfiguration(null));
+        assertEquals("Provided yaml string is null", exception.getMessage());
     }
 }
