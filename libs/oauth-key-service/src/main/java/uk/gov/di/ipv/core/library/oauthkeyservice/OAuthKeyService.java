@@ -28,8 +28,8 @@ import java.net.http.HttpTimeoutException;
 import java.text.ParseException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static com.nimbusds.jose.jwk.KeyUse.ENCRYPTION;
 import static com.nimbusds.jose.jwk.KeyUse.SIGNATURE;
@@ -48,7 +48,7 @@ public class OAuthKeyService {
     private static final JWKMatcher ENC_USE_MATCHER =
             new JWKMatcher.Builder().keyUse(ENCRYPTION).build();
 
-    private final Map<URI, CachedJWKSet> cachedJwkSets = new HashMap<>();
+    private final Map<URI, CachedJWKSet> cachedJwkSets = new ConcurrentHashMap<>();
     private final HttpClient httpClient;
     private final ConfigService configService;
 
@@ -135,12 +135,16 @@ public class OAuthKeyService {
         }
     }
 
-    private synchronized JWKSet getCachedJWKSet(URI jwksUrl) throws JwksRequestTimeoutException {
-        var existingCachedJWKSet = cachedJwkSets.get(jwksUrl);
-        if (existingCachedJWKSet != null && !existingCachedJWKSet.isExpired()) {
-            return existingCachedJWKSet.jwkSet();
+    private JWKSet getCachedJWKSet(URI jwksUrl) throws JwksRequestTimeoutException {
+        var cachedJWKSet = cachedJwkSets.get(jwksUrl);
+        if (cachedJWKSet != null && !cachedJWKSet.isExpired()) {
+            return cachedJWKSet.jwkSet();
         }
+        return fetchAndCacheJWKSet(jwksUrl, cachedJWKSet);
+    }
 
+    private synchronized JWKSet fetchAndCacheJWKSet(URI jwksUrl, CachedJWKSet existingCachedJWKSet)
+            throws JwksRequestTimeoutException {
         try {
             var newCachedJWKSet = createCachedJWKSet(jwksUrl);
             cachedJwkSets.put(jwksUrl, newCachedJWKSet);
