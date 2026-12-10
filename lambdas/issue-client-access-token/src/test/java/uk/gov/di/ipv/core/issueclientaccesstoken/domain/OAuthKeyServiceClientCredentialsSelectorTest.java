@@ -12,7 +12,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import uk.gov.di.ipv.core.issueclientaccesstoken.exception.UncheckedJwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
 import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
@@ -80,7 +79,7 @@ class OAuthKeyServiceClientCredentialsSelectorTest {
     }
 
     @Test
-    void selectPublicKeysShouldThrowIfOAuthKeyServiceThrows() throws Exception {
+    void selectPublicKeysShouldThrowIfOAuthKeyServiceThrows() {
         // Arrange
         when(mockOAuthKeyService.getClientSigningKey(eq(TEST_CLIENT_ID), any()))
                 .thenThrow(new ConfigParseException("oops"));
@@ -93,7 +92,7 @@ class OAuthKeyServiceClientCredentialsSelectorTest {
     }
 
     @Test
-    void selectPublicKeysShouldThrowUncheckedJwksTimeoutIfJwksRequestTimesOut() throws Exception {
+    void selectPublicKeysShouldPropagateJwksTimeoutIfJwksRequestTimesOut() {
         // Arrange
         var timeout =
                 new JwksRequestTimeoutException(
@@ -105,13 +104,13 @@ class OAuthKeyServiceClientCredentialsSelectorTest {
         // Act
         var exception =
                 assertThrows(
-                        UncheckedJwksRequestTimeoutException.class,
+                        JwksRequestTimeoutException.class,
                         () ->
                                 keySelector.selectPublicKeys(
                                         clientId, null, JWS_HEADER, false, null));
 
         // Assert
-        assertSame(timeout, exception.getCause());
+        assertSame(timeout, exception);
     }
 
     @Test

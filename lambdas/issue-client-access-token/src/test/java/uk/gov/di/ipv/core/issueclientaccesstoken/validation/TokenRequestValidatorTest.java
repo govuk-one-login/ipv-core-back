@@ -195,13 +195,14 @@ class TokenRequestValidatorTest {
                         new HttpTimeoutException("request timed out"));
         when(mockOAuthKeyService.getClientSigningKey(any(), any())).thenThrow(timeout);
 
-        var validQueryParams =
-                getValidQueryParams(generateClientAssertion(getValidClaimsSetValues()));
+        var requestBody =
+                queryMapToString(
+                        getValidQueryParams(generateClientAssertion(getValidClaimsSetValues())));
 
         var exception =
                 assertThrows(
                         JwksRequestTimeoutException.class,
-                        () -> validator.authenticateClient(queryMapToString(validQueryParams)));
+                        () -> validator.authenticateClient(requestBody));
 
         assertSame(timeout, exception);
         verify(mockClientAuthJwtIdService, never()).persistClientAuthJwtId(anyString());

@@ -13,9 +13,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import uk.gov.di.ipv.core.issueclientaccesstoken.domain.OAuthKeyServiceClientCredentialsSelector;
 import uk.gov.di.ipv.core.issueclientaccesstoken.exception.ClientAuthenticationException;
-import uk.gov.di.ipv.core.issueclientaccesstoken.exception.UncheckedJwksRequestTimeoutException;
 import uk.gov.di.ipv.core.issueclientaccesstoken.service.ClientAuthJwtIdService;
-import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.helpers.LogHelper;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
 import uk.gov.di.ipv.core.library.service.ConfigService;
@@ -42,8 +40,7 @@ public class TokenRequestValidator {
         this.oAuthKeyService = oAuthKeyService;
     }
 
-    public void authenticateClient(String requestBody)
-            throws ClientAuthenticationException, JwksRequestTimeoutException {
+    public void authenticateClient(String requestBody) throws ClientAuthenticationException {
         try {
             var clientJwt = PrivateKeyJWT.parse(requestBody);
             LogHelper.attachClientIdToLogs(clientJwt.getClientID().getValue());
@@ -57,11 +54,6 @@ public class TokenRequestValidator {
             LOGGER.warn(
                     LogHelper.buildErrorMessage("Validation of client_assertion jwt failed", e));
             throw new ClientAuthenticationException(e);
-        } catch (UncheckedJwksRequestTimeoutException e) {
-            LOGGER.warn(
-                    LogHelper.buildErrorMessage(
-                            "Timed out fetching client JWKS during client authentication", e));
-            throw e.getCause();
         }
     }
 

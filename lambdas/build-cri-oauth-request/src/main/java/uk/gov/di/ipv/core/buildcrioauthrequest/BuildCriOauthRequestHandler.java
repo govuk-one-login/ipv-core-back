@@ -341,8 +341,7 @@ public class BuildCriOauthRequestHandler
             EvidenceRequest evidenceRequest)
             throws HttpResponseExceptionWithErrorBody,
                     JOSEException,
-                    VerifiableCredentialException,
-                    JwksRequestTimeoutException {
+                    VerifiableCredentialException {
 
         var vcs =
                 sessionCredentialsService.getCredentials(ipvSessionItem.getIpvSessionId(), userId);

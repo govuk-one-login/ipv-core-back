@@ -29,7 +29,6 @@ import java.net.http.HttpTimeoutException;
 import java.text.ParseException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static com.nimbusds.jose.jwk.KeyUse.ENCRYPTION;
@@ -49,7 +48,7 @@ public class OAuthKeyService {
     private static final JWKMatcher ENC_USE_MATCHER =
             new JWKMatcher.Builder().keyUse(ENCRYPTION).build();
 
-    private final Map<URI, CachedJWKSet> cachedJwkSets = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<URI, CachedJWKSet> cachedJwkSets = new ConcurrentHashMap<>();
     private final HttpClient httpClient;
     private final ConfigService configService;
 
@@ -65,7 +64,7 @@ public class OAuthKeyService {
         this.httpClient = httpClient;
     }
 
-    public RSAKey getEncryptionKey(OauthCriConfig criConfig) throws JwksRequestTimeoutException {
+    public RSAKey getEncryptionKey(OauthCriConfig criConfig) {
         var jwksUrl = criConfig.getJwksUrl();
         if (jwksUrl == null) {
             throw new ConfigParameterNotFoundException("JWKS URL is not set in CRI config");
@@ -76,8 +75,7 @@ public class OAuthKeyService {
                 .orElseThrow();
     }
 
-    public ECKey getClientSigningKey(String clientId, JWSHeader jwsHeader)
-            throws JwksRequestTimeoutException {
+    public ECKey getClientSigningKey(String clientId, JWSHeader jwsHeader) {
         var keyId = jwsHeader.getKeyID();
         if (keyId == null) {
             LOGGER.error(
@@ -136,27 +134,24 @@ public class OAuthKeyService {
         }
     }
 
-    private JWKSet getCachedJWKSet(URI jwksUrl) throws JwksRequestTimeoutException {
+    private JWKSet getCachedJWKSet(URI jwksUrl) {
         // Lock-free fast path: the common case is a fresh cache hit.
         var cachedJWKSet = cachedJwkSets.get(jwksUrl);
         if (cachedJWKSet != null && !cachedJWKSet.isExpired()) {
             return cachedJWKSet.jwkSet();
         }
-        return fetchAndCacheJWKSet(jwksUrl);
+        // compute() locks only this key's bin, so concurrent callers for the same URI wait here
+        // and then see the refreshed entry instead of fetching again.
+        return cachedJwkSets.compute(jwksUrl, this::refreshIfExpired).jwkSet();
     }
 
-    private synchronized JWKSet fetchAndCacheJWKSet(URI jwksUrl)
-            throws JwksRequestTimeoutException {
-        // Re-check under the lock: another thread may have refreshed this entry while we waited.
-        var existingCachedJWKSet = cachedJwkSets.get(jwksUrl);
+    private CachedJWKSet refreshIfExpired(URI jwksUrl, CachedJWKSet existingCachedJWKSet) {
         if (existingCachedJWKSet != null && !existingCachedJWKSet.isExpired()) {
-            return existingCachedJWKSet.jwkSet();
+            return existingCachedJWKSet;
         }
 
         try {
-            var newCachedJWKSet = createCachedJWKSet(jwksUrl);
-            cachedJwkSets.put(jwksUrl, newCachedJWKSet);
-            return newCachedJWKSet.jwkSet();
+            return createCachedJWKSet(jwksUrl);
         } catch (JwksRequestTimeoutException e) {
             if (existingCachedJWKSet == null) {
                 throw e;
@@ -175,18 +170,18 @@ public class OAuthKeyService {
             }
         }
 
-        return existingCachedJWKSet.jwkSet();
+        return existingCachedJWKSet;
     }
 
     private CachedJWKSet createCachedJWKSet(URI jwksEndpoint)
-            throws IOException, ParseException, ConfigException, JwksRequestTimeoutException {
+            throws IOException, ParseException, ConfigException {
         return new CachedJWKSet(
                 getJWKSetFromJwksEndpoint(jwksEndpoint),
                 Instant.now().plus(configService.getOauthKeyCacheDurationMins(), MINUTES));
     }
 
     private JWKSet getJWKSetFromJwksEndpoint(URI jwksEndpoint)
-            throws IOException, ParseException, ConfigException, JwksRequestTimeoutException {
+            throws IOException, ParseException, ConfigException {
         var timeoutDuration =
                 Duration.ofSeconds(configService.getJwksRequestTimeoutDurationSeconds());
         try {
