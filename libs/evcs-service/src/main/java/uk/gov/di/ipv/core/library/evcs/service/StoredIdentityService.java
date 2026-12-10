@@ -86,7 +86,7 @@ public class StoredIdentityService {
                 .build();
     }
 
-    private String getSignedStoredIdentityForEvcs(
+    private String createSignedStoredIdentityForEvcs(
             String userId, List<VerifiableCredential> vcs, Vot achievedVot, Vot maxVot)
             throws FailedToCreateStoredIdentityForEvcsException {
         try {
@@ -104,7 +104,7 @@ public class StoredIdentityService {
         }
     }
 
-    public EvcsStoredIdentityDto getStoredIdentityForEvcs(
+    public EvcsStoredIdentityDto createStoredIdentityForEvcs(
             String userId,
             List<VerifiableCredential> vcs,
             VotMatchingResult.VotAndProfile strongestMatchedVot,
@@ -117,7 +117,8 @@ public class StoredIdentityService {
         }
 
         var signedSiJwt =
-                getSignedStoredIdentityForEvcs(userId, vcs, achievedVot, strongestMatchedVot.vot());
+                createSignedStoredIdentityForEvcs(
+                        userId, vcs, achievedVot, strongestMatchedVot.vot());
 
         return new EvcsStoredIdentityDto(signedSiJwt, strongestMatchedVot.vot());
     }

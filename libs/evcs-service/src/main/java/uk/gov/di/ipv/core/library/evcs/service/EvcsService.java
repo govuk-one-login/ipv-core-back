@@ -177,18 +177,18 @@ public class EvcsService {
     public void storePendingIdentityWithPostVcs(
             String userId,
             String govukSigninJourneyId,
-            List<VerifiableCredential> credentials,
+            List<VerifiableCredential> sessionCredentials,
             List<EvcsGetUserVCDto> existingEvcsUserVCs)
             throws EvcsServiceException {
 
         var evcsCreateUserVCsDtos =
                 mapNewVcsToEvcsCreateUserVCsDto(
-                        findNewUserVcs(credentials, existingEvcsUserVCs), PENDING_RETURN);
+                        findNewUserVcs(sessionCredentials, existingEvcsUserVCs), PENDING_RETURN);
 
         if (!CollectionUtils.isEmpty(existingEvcsUserVCs)) {
             var existingVcsToUpdate =
                     mapAndUpdateStateOfExistingUserVcs(
-                            credentials,
+                            sessionCredentials,
                             existingEvcsUserVCs,
                             this::mapExistingVcsToEvcsUpdateUserVCsDto,
                             true);
@@ -208,27 +208,14 @@ public class EvcsService {
     public void markHistoricInEvcs(
             String userId, String govukSigninJourneyId, List<VerifiableCredential> vcs)
             throws EvcsServiceException {
-        updateVcStatusesInEvcs(userId, govukSigninJourneyId, vcs, EvcsVCState.HISTORIC);
-    }
-
-    public void markAbandonedInEvcs(
-            String userId, String govukSigninJourneyId, List<VerifiableCredential> vcs)
-            throws EvcsServiceException {
-        updateVcStatusesInEvcs(userId, govukSigninJourneyId, vcs, EvcsVCState.ABANDONED);
-    }
-
-    private void updateVcStatusesInEvcs(
-            String userId,
-            String govukSigninJourneyId,
-            List<VerifiableCredential> vcs,
-            EvcsVCState newState)
-            throws EvcsServiceException {
         var vcsToUpdate =
                 vcs.stream()
                         .map(
                                 vc ->
                                         new EvcsUpdateUserVCsDto(
-                                                getVcSignature(vc.getVcString()), newState, null))
+                                                getVcSignature(vc.getVcString()),
+                                                EvcsVCState.HISTORIC,
+                                                null))
                         .toList();
         if (!vcsToUpdate.isEmpty()) {
             evcsClient.updateUserVcs(
@@ -239,22 +226,22 @@ public class EvcsService {
     public HttpResponse<String> storeStoredIdentityRecordAndVcs(
             String userId,
             String govukSigninJourneyId,
-            List<VerifiableCredential> credentials,
+            List<VerifiableCredential> sessionCredentials,
             List<EvcsGetUserVCDto> existingEvcsUserVcs,
             VotMatchingResult.VotAndProfile strongestAchievedVot,
             Vot achievedVot)
             throws FailedToCreateStoredIdentityForEvcsException, EvcsServiceException {
         var storedIdentityJwt =
-                storedIdentityService.getStoredIdentityForEvcs(
-                        userId, credentials, strongestAchievedVot, achievedVot);
+                storedIdentityService.createStoredIdentityForEvcs(
+                        userId, sessionCredentials, strongestAchievedVot, achievedVot);
 
         var evcsCreateUserVCsDtos =
                 mapNewVcsToEvcsCreateUserVCsDto(
-                        findNewUserVcs(credentials, existingEvcsUserVcs), CURRENT);
+                        findNewUserVcs(sessionCredentials, existingEvcsUserVcs), CURRENT);
 
         var existingVcsToUpdate =
                 mapAndUpdateStateOfExistingUserVcs(
-                        credentials,
+                        sessionCredentials,
                         existingEvcsUserVcs,
                         this::mapExistingVcsToEvcsCreateUserVCsDto,
                         false);
@@ -307,14 +294,14 @@ public class EvcsService {
     }
 
     private <T> List<T> mapAndUpdateStateOfExistingUserVcs(
-            List<VerifiableCredential> credentials,
+            List<VerifiableCredential> sessionCredentials,
             List<EvcsGetUserVCDto> existingEvcsUserVCs,
             BiFunction<List<EvcsGetUserVCDto>, EvcsVCState, List<T>> mapper,
             boolean isPendingIdentity) {
         var existingPendingReturnUserVcsNotInSessionToUpdate =
                 mapper.apply(
                         findExistingVcsNotInSessionCredentials(
-                                credentials,
+                                sessionCredentials,
                                 existingEvcsUserVCs,
                                 evcsGetUserVCDto ->
                                         evcsGetUserVCDto.state().equals(PENDING_RETURN)),
@@ -324,7 +311,7 @@ public class EvcsService {
             var existingPendingReturnUserVcsInSessionToUpdate =
                     mapper.apply(
                             findExistingVcsInSessionCredentials(
-                                    credentials,
+                                    sessionCredentials,
                                     existingEvcsUserVCs,
                                     evcsGetUserVCDto ->
                                             evcsGetUserVCDto.state().equals(PENDING_RETURN)),
@@ -332,7 +319,7 @@ public class EvcsService {
             var existingCurrentUserVcsNotInSessionToUpdate =
                     mapper.apply(
                             findExistingVcsNotInSessionCredentials(
-                                    credentials,
+                                    sessionCredentials,
                                     existingEvcsUserVCs,
                                     evcsGetUserVCDto -> evcsGetUserVCDto.state().equals(CURRENT)),
                             HISTORIC);

@@ -133,7 +133,7 @@ class EvcsServiceTest {
         @Test
         void testStoreIdentity_whenNoExistingEvcsUserVCs() throws Exception {
             // Arrange
-            when(mockStoredIdentityService.getStoredIdentityForEvcs(any(), any(), any(), any()))
+            when(mockStoredIdentityService.createStoredIdentityForEvcs(any(), any(), any(), any()))
                     .thenReturn(new EvcsStoredIdentityDto(TEST_SI_JWT, P3));
 
             // Act
@@ -169,7 +169,7 @@ class EvcsServiceTest {
         @Test
         void testStoreCompleteIdentity_whenAllVCsExistInEvcs_withCurrentState() throws Exception {
             // Arrange
-            when(mockStoredIdentityService.getStoredIdentityForEvcs(any(), any(), any(), any()))
+            when(mockStoredIdentityService.createStoredIdentityForEvcs(any(), any(), any(), any()))
                     .thenReturn(new EvcsStoredIdentityDto(TEST_SI_JWT, P3));
             var evcsGetUserVcsWithCurrentStateAllExistingDto =
                     List.of(
@@ -211,7 +211,7 @@ class EvcsServiceTest {
         void testStoreCompleteIdentity_whenAllVCsExistInEvcs_inSession_withPendingReturnState()
                 throws Exception {
             // Arrange
-            when(mockStoredIdentityService.getStoredIdentityForEvcs(any(), any(), any(), any()))
+            when(mockStoredIdentityService.createStoredIdentityForEvcs(any(), any(), any(), any()))
                     .thenReturn(new EvcsStoredIdentityDto(TEST_SI_JWT, P3));
             List<EvcsGetUserVCDto> evcsGetUserVcsWithPendingAllExistingDto =
                     List.of(
@@ -255,7 +255,7 @@ class EvcsServiceTest {
         void testStoreCompleteIdentity_whenAllVCsExistInEvcs_notInSession_withPendingReturnState()
                 throws Exception {
             // Arrange
-            when(mockStoredIdentityService.getStoredIdentityForEvcs(any(), any(), any(), any()))
+            when(mockStoredIdentityService.createStoredIdentityForEvcs(any(), any(), any(), any()))
                     .thenReturn(new EvcsStoredIdentityDto(TEST_SI_JWT, P0));
             List<EvcsGetUserVCDto> evcsGetUserVcsWithPendingAllExistingDto =
                     List.of(
@@ -549,7 +549,7 @@ class EvcsServiceTest {
         // Arrange
         var credentials = List.of(VC_ADDRESS_TEST);
 
-        when(mockStoredIdentityService.getStoredIdentityForEvcs(
+        when(mockStoredIdentityService.createStoredIdentityForEvcs(
                         TEST_USER_ID, credentials, STRONGEST_MATCHED_VOT, ACHIEVED_VOT))
                 .thenReturn(new EvcsStoredIdentityDto(TEST_SI_JWT, P1));
 
@@ -596,7 +596,7 @@ class EvcsServiceTest {
                                 PENDING_RETURN,
                                 Map.of("reason", "testing")));
 
-        when(mockStoredIdentityService.getStoredIdentityForEvcs(
+        when(mockStoredIdentityService.createStoredIdentityForEvcs(
                         TEST_USER_ID, credentials, STRONGEST_MATCHED_VOT, ACHIEVED_VOT))
                 .thenReturn(new EvcsStoredIdentityDto(TEST_SI_JWT, P1));
 
@@ -641,21 +641,6 @@ class EvcsServiceTest {
         assertEquals(TEST_GOVUK_SIGNIN_JOURNEY_ID, requestBody.govuk_signin_journey_id());
         assertEquals(
                 1, requestBody.vcs().stream().filter(dto -> dto.state().equals(HISTORIC)).count());
-    }
-
-    @Test
-    void markAbandonedInEvcsShouldUpdateEvcsWithAbandonedVcs() throws Exception {
-        // Act
-        evcsService.markAbandonedInEvcs(
-                TEST_USER_ID, TEST_GOVUK_SIGNIN_JOURNEY_ID, List.of(VC_DRIVING_PERMIT_TEST));
-
-        // Assert
-        verify(mockEvcsClient, times(1)).updateUserVcs(evcsUpdateRequestBodyCaptor.capture());
-        var requestBody = evcsUpdateRequestBodyCaptor.getValue();
-        assertEquals(TEST_USER_ID, requestBody.userId());
-        assertEquals(TEST_GOVUK_SIGNIN_JOURNEY_ID, requestBody.govuk_signin_journey_id());
-        assertEquals(
-                1, requestBody.vcs().stream().filter(dto -> dto.state().equals(ABANDONED)).count());
     }
 
     @Test
