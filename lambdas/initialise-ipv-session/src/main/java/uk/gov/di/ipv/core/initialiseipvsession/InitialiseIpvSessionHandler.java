@@ -68,6 +68,7 @@ public class InitialiseIpvSessionHandler
     private static final String REQUEST_PARAM_KEY = "request";
     private static final String REQUEST_GOV_UK_SIGN_IN_JOURNEY_ID_KEY = "govuk_signin_journey_id";
     private static final String REQUEST_EMAIL_ADDRESS_KEY = "email_address";
+    private static final String UPDATE_IDENTITY_CLAIM = "update_identity";
     private static final String REQUEST_VTR_KEY = "vtr";
     private static final ErrorObject EVCS_ACCESS_TOKEN_ERROR_OBJECT =
             new ErrorObject("invalid_evcs_access_token");
@@ -286,9 +287,8 @@ public class InitialiseIpvSessionHandler
             throws RecoverableJarValidationException, ParseException {
 
         Optional<JarClaims> jarClaims = getJarClaims(claimsSet);
+        var updateIdentity = Boolean.TRUE.equals(claimsSet.getBooleanClaim(UPDATE_IDENTITY_CLAIM));
         var userInfo = jarClaims.map(JarClaims::userinfo);
-
-        boolean updateIdentity = jarClaims.map(JarClaims::updateIdentity).orElse(false);
 
         return clientOAuthSessionService.generateClientSessionDetails(
                 clientOAuthSessionId,

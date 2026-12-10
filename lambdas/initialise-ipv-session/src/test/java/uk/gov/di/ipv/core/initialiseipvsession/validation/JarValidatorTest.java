@@ -48,10 +48,7 @@ import java.util.Map;
 import static com.nimbusds.oauth2.sdk.http.HTTPResponse.SC_FORBIDDEN;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -73,7 +70,7 @@ class JarValidatorTest {
     private static final String CLIENT_ID_CLAIM = "test-client-id";
     private static final String REDIRECT_URI_CLAIM = "https://example.com";
     private static final String STATE_CLAIM = "af0ifjsldkj";
-    private static final String SCOPE_CLAIM = "test-scope";
+    private static final String SCOPE_CLAIM = "openid phone email";
 
     @Mock private ConfigService configService;
     @Mock private JWEDecrypter jweDecrypter;
@@ -135,6 +132,25 @@ class JarValidatorTest {
         when(configService.getValidScopes(CLIENT_ID_CLAIM)).thenReturn("openid");
 
         SignedJWT signedJWT = generateJWT(getValidClaimsSetValues());
+
+        assertDoesNotThrow(() -> jarValidator.validateRequestJwt(signedJWT, CLIENT_ID_CLAIM));
+    }
+
+    @Test
+    void validateRequestJwtShouldPassValidationChecksOnValidJARRequestWithUpdateIdentity()
+            throws Exception {
+        stubClientIssuer();
+        stubComponentId();
+        when(mockOAuthKeyService.getClientSigningKey(eq(CLIENT_ID_CLAIM), any()))
+                .thenReturn(ECKey.parse(TEST_EC_PUBLIC_JWK));
+        when(configService.getMaxAllowedAuthClientTtl()).thenReturn(TWENTY_FIVE_MINUTES_IN_SECONDS);
+        when(configService.getClientValidRedirectUrls(CLIENT_ID_CLAIM))
+                .thenReturn(Collections.singletonList(REDIRECT_URI_CLAIM));
+        when(configService.getValidScopes(CLIENT_ID_CLAIM)).thenReturn("openid");
+        var validClaims = getValidClaimsSetValues();
+        validClaims.put("update_identity", true);
+
+        SignedJWT signedJWT = generateJWT(validClaims);
 
         assertDoesNotThrow(() -> jarValidator.validateRequestJwt(signedJWT, CLIENT_ID_CLAIM));
     }
@@ -668,49 +684,6 @@ class JarValidatorTest {
                 errorObject.getDescription());
     }
 
-    @Nested
-    class JarClaimsParsingTests {
-        @Test
-        void shouldParseWhenUpdateIdentityIsAbsent() {
-            // Arrange
-            var claims = new HashMap<String, Object>();
-            claims.put("userinfo", Map.of());
-
-            // Act & Assert
-            var jarClaims =
-                    assertDoesNotThrow(() -> OBJECT_MAPPER.convertValue(claims, JarClaims.class));
-            assertNull(jarClaims.updateIdentity());
-        }
-
-        @Test
-        void shouldParseWhenUpdateIdentityIsTrue() {
-            // Arrange
-            var claims = new HashMap<String, Object>();
-            claims.put("update_identity", true);
-            claims.put("userinfo", Map.of());
-
-            // Act & Assert
-            var jarClaims =
-                    assertDoesNotThrow(() -> OBJECT_MAPPER.convertValue(claims, JarClaims.class));
-            assertTrue(jarClaims.updateIdentity());
-        }
-
-        @Test
-        void shouldParseWhenUpdateIdentityIsFalse() {
-            // This should never happen — orchestration only includes this field when the user
-            // requires an identity update.
-            // Arrange
-            var claims = new HashMap<String, Object>();
-            claims.put("update_identity", false);
-            claims.put("userinfo", Map.of());
-
-            // Act & Assert
-            var jarClaims =
-                    assertDoesNotThrow(() -> OBJECT_MAPPER.convertValue(claims, JarClaims.class));
-            assertFalse(jarClaims.updateIdentity());
-        }
-    }
-
     private SignedJWT generateJWT(Map<String, Object> claimsSetValues) throws Exception {
         ECDSASigner signer = new ECDSASigner(getPrivateKey());
 
@@ -736,11 +709,9 @@ class JarValidatorTest {
         validClaims.put("client_id", CLIENT_ID_CLAIM);
         validClaims.put("redirect_uri", REDIRECT_URI_CLAIM);
         validClaims.put("state", STATE_CLAIM);
-        validClaims.put("scope", "openid phone email");
         validClaims.put(
                 CLAIMS_CLAIM,
                 new JarClaims(
-                        null,
                         new JarUserInfo(
                                 null,
                                 null,
