@@ -117,8 +117,8 @@ public class KmsRsaDecrypter implements JWEDecrypter {
             // We only expect to get IncorrectKeyExceptions, but if we get another error we should
             // still try the secondary key
             LOGGER.warn(
-                    "Unexpected exception decrypting JWT key with primary key. Trying secondary key. %s"
-                            .formatted(e.getMessage()));
+                    "Failed to decrypt JWT with primary key. Trying secondary key. {}",
+                    e.getMessage());
             decryptResponse = kmsClient.decrypt(encryptedKeyDecryptRequestSecondary);
         }
 
