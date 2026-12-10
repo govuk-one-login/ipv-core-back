@@ -43,6 +43,7 @@ import uk.gov.di.ipv.core.library.domain.JourneyErrorResponse;
 import uk.gov.di.ipv.core.library.domain.VerifiableCredential;
 import uk.gov.di.ipv.core.library.dto.OauthCriConfig;
 import uk.gov.di.ipv.core.library.enums.Vot;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.gpg45.Gpg45ProfileEvaluator;
 import uk.gov.di.ipv.core.library.gpg45.Gpg45Scores;
 import uk.gov.di.ipv.core.library.helpers.SecureTokenHelper;
@@ -62,6 +63,7 @@ import uk.gov.di.ipv.core.library.verifiablecredential.service.SessionCredential
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.http.HttpTimeoutException;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
@@ -106,6 +108,7 @@ import static uk.gov.di.ipv.core.library.fixtures.VcFixtures.vcDcmawDrivingPermi
 import static uk.gov.di.ipv.core.library.fixtures.VcFixtures.vcDcmawPassport;
 import static uk.gov.di.ipv.core.library.helpers.VerifiableCredentialGenerator.generateVerifiableCredential;
 import static uk.gov.di.ipv.core.library.helpers.VerifiableCredentialGenerator.vcClaimFailedWithCis;
+import static uk.gov.di.ipv.core.library.journeys.JourneyUris.JOURNEY_ERROR_PATH;
 
 @ExtendWith(MockitoExtension.class)
 class BuildCriOauthRequestHandlerTest {
@@ -966,6 +969,55 @@ class BuildCriOauthRequestHandlerTest {
                                     "Expected claim for key=%s to be %s, but found %s",
                                     entry.getKey(), expectedClaim, actualClaim));
         }
+    }
+
+    @Test
+    void shouldReturnJourneyErrorResponseWhenJwksRequestTimesOut() throws Exception {
+        // Arrange
+        when(mockOauthKeyService.getEncryptionKey(oauthCriConfig))
+                .thenThrow(
+                        new JwksRequestTimeoutException(
+                                "Request to fetch JWKSet timed out",
+                                new HttpTimeoutException("request timed out")));
+        when(configService.getActiveConnection(DWP_KBV)).thenReturn(MAIN_CONNECTION);
+        when(configService.getOauthCriConfigForConnection(MAIN_CONNECTION, DWP_KBV))
+                .thenReturn(oauthCriConfig);
+        when(configService.getAllowedSharedAttributes(DWP_KBV)).thenReturn("");
+        when(mockIpvSessionService.getIpvSession(SESSION_ID)).thenReturn(ipvSessionItem);
+        mockVcHelper.when(() -> VcHelper.isSuccessfulVc(any())).thenReturn(true, true);
+        when(mockSessionCredentialService.getCredentials(SESSION_ID, TEST_USER_ID))
+                .thenReturn(
+                        List.of(
+                                generateVerifiableCredential(
+                                        TEST_USER_ID,
+                                        ADDRESS,
+                                        vcClaimFailedWithCis(CREDENTIAL_ATTRIBUTES_1),
+                                        IPV_ISSUER)));
+        when(mockClientOAuthSessionDetailsService.getClientOAuthSession(any()))
+                .thenReturn(clientOAuthSessionItem);
+        when(mockSignerFactory.getSigner())
+                .thenReturn(new LocalECDSASigner(getSigningPrivateKey()));
+
+        var input =
+                CriJourneyRequest.builder()
+                        .ipvSessionId(SESSION_ID)
+                        .ipAddress(TEST_IP_ADDRESS)
+                        .language(TEST_LANGUAGE)
+                        .journey(String.format(JOURNEY_BASE_URL, DWP_KBV.getId()))
+                        .build();
+
+        // Act
+        var responseJson = handleRequest(input, context);
+
+        // Assert
+        assertErrorResponse(
+                HttpStatusCode.GATEWAY_TIMEOUT, responseJson, ErrorResponse.JWKS_REQUEST_TIMED_OUT);
+        var response = OBJECT_MAPPER.readValue(responseJson, JourneyErrorResponse.class);
+        assertEquals(JOURNEY_ERROR_PATH, response.getJourney());
+        verify(mockIpvSessionService, times(0)).updateIpvSession(any());
+        verify(mockCriOAuthSessionService, times(0))
+                .persistCriOAuthSession(any(), any(), any(), any());
+        verify(mockAuditService, times(0)).sendAuditEvent(any(AuditEvent.class));
     }
 
     @Test

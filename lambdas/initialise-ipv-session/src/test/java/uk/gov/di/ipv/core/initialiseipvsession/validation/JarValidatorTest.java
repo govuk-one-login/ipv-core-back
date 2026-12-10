@@ -27,9 +27,11 @@ import uk.gov.di.ipv.core.initialiseipvsession.exception.JarValidationException;
 import uk.gov.di.ipv.core.initialiseipvsession.exception.RecoverableJarValidationException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
 import uk.gov.di.ipv.core.library.service.ConfigService;
 
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
@@ -418,6 +420,23 @@ class JarValidatorTest {
         assertEquals(
                 "Failed to parse JWT when attempting signature validation",
                 errorObject.getDescription());
+    }
+
+    @Test
+    void validateRequestJwtShouldThrowWhenClientJwksRequestTimesOut() throws Exception {
+        // Arrange
+        when(configService.getIssuer(CLIENT_ID_CLAIM)).thenReturn(ISSUER_CLAIM);
+        when(mockOAuthKeyService.getClientSigningKey(eq(CLIENT_ID_CLAIM), any()))
+                .thenThrow(
+                        new JwksRequestTimeoutException(
+                                "Request to fetch JWKSet timed out",
+                                new HttpTimeoutException("request timed out")));
+        var signedJWT = generateJWT(getValidClaimsSetValues());
+
+        // Act & Assert
+        assertThrows(
+                JwksRequestTimeoutException.class,
+                () -> jarValidator.validateRequestJwt(signedJWT, CLIENT_ID_CLAIM));
     }
 
     @Test

@@ -43,6 +43,7 @@ import uk.gov.di.ipv.core.library.config.domain.ClientConfig;
 import uk.gov.di.ipv.core.library.config.domain.Config;
 import uk.gov.di.ipv.core.library.domain.ErrorResponse;
 import uk.gov.di.ipv.core.library.exceptions.HttpResponseExceptionWithErrorBody;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.fixtures.TestFixtures;
 import uk.gov.di.ipv.core.library.helpers.SecureTokenHelper;
 import uk.gov.di.ipv.core.library.persistence.item.ClientOAuthSessionItem;
@@ -53,6 +54,7 @@ import uk.gov.di.ipv.core.library.service.ConfigService;
 import uk.gov.di.ipv.core.library.service.IpvSessionService;
 import uk.gov.di.ipv.core.library.testhelpers.unit.LogCollector;
 
+import java.net.http.HttpTimeoutException;
 import java.security.KeyFactory;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.ECPrivateKey;
@@ -230,7 +232,10 @@ class InitialiseIpvSessionHandlerTest {
 
     @Test
     void shouldReturnIpvSessionIdAndJourneyIdAndSendAuditEventWhenProvidedValidReproveRequest()
-            throws JsonProcessingException, JarValidationException, ParseException {
+            throws JsonProcessingException,
+                    JarValidationException,
+                    ParseException,
+                    JwksRequestTimeoutException {
         // Arrange
         clientOAuthSessionItem.setReproveIdentity(true);
         when(mockIpvSessionService.generateIpvSession(any(), any(), any(), anyBoolean()))
@@ -311,7 +316,10 @@ class InitialiseIpvSessionHandlerTest {
 
     @Test
     void shouldReturnIpvSessionIdAndJourneyIdWhenProvidedValidRequest_andSaveEvcsAccessToken()
-            throws JsonProcessingException, JarValidationException, ParseException {
+            throws JsonProcessingException,
+                    JarValidationException,
+                    ParseException,
+                    JwksRequestTimeoutException {
         // Arrange
         when(mockIpvSessionService.generateIpvSession(any(), any(), any(), anyBoolean()))
                 .thenReturn(ipvSessionItem);
@@ -444,6 +452,34 @@ class InitialiseIpvSessionHandlerTest {
                         "Evcs access token jwt claim received but value is null"));
     }
 
+    @Test
+    void shouldReturn504IfClientJwksRequestTimesOut()
+            throws JsonProcessingException,
+                    JarValidationException,
+                    ParseException,
+                    JwksRequestTimeoutException {
+        // Arrange
+        when(mockJarValidator.validateRequestJwt(any(), any()))
+                .thenThrow(
+                        new JwksRequestTimeoutException(
+                                "Request to fetch JWKSet timed out",
+                                new HttpTimeoutException("request timed out")));
+
+        // Act
+        var response = initialiseIpvSessionHandler.handleRequest(validEvent, mockContext);
+
+        // Assert
+        Map<String, Object> responseBody =
+                OBJECT_MAPPER.readValue(response.getBody(), new TypeReference<>() {});
+
+        assertEquals(HttpStatusCode.GATEWAY_TIMEOUT, response.getStatusCode());
+        assertEquals(ErrorResponse.JWKS_REQUEST_TIMED_OUT.getCode(), responseBody.get("code"));
+        assertEquals(
+                ErrorResponse.JWKS_REQUEST_TIMED_OUT.getMessage(), responseBody.get("message"));
+        verify(mockIpvSessionService, times(0))
+                .generateIpvSession(any(), any(), any(), anyBoolean());
+    }
+
     @ParameterizedTest
     @MethodSource("getVtrTestValues")
     void shouldReturn400IfMissingVtr(List<String> vtrList)
@@ -452,7 +488,8 @@ class InitialiseIpvSessionHandlerTest {
                     NoSuchAlgorithmException,
                     JOSEException,
                     ParseException,
-                    JarValidationException {
+                    JarValidationException,
+                    JwksRequestTimeoutException {
         // Arrange
         var missingVtrClaimsBuilder = getValidClaimsBuilder();
         missingVtrClaimsBuilder.claim(VTR, vtrList);
@@ -481,7 +518,8 @@ class InitialiseIpvSessionHandlerTest {
                     NoSuchAlgorithmException,
                     JOSEException,
                     ParseException,
-                    JarValidationException {
+                    JarValidationException,
+                    JwksRequestTimeoutException {
         // Arrange
         var invalidVtrClaimsBuilder = getValidClaimsBuilder();
         invalidVtrClaimsBuilder.claim(VTR, List.of(invalidVtr));
@@ -511,7 +549,8 @@ class InitialiseIpvSessionHandlerTest {
                     NoSuchAlgorithmException,
                     JOSEException,
                     ParseException,
-                    JarValidationException {
+                    JarValidationException,
+                    JwksRequestTimeoutException {
         // Arrange
         when(mockIpvSessionService.generateIpvSession(any(), any(), any(), anyBoolean()))
                 .thenReturn(ipvSessionItem);
@@ -684,7 +723,10 @@ class InitialiseIpvSessionHandlerTest {
 
     @Test
     void shouldReturnIpvSessionIdAndJourneyIdWhenRecoverableErrorFound()
-            throws JsonProcessingException, JarValidationException, ParseException {
+            throws JsonProcessingException,
+                    JarValidationException,
+                    ParseException,
+                    JwksRequestTimeoutException {
         // Arrange
         when(mockIpvSessionService.generateIpvSession(any(), any(), any(), anyBoolean()))
                 .thenReturn(ipvSessionItem);
