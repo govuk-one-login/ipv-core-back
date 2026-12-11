@@ -250,7 +250,7 @@ public class IssueClientAccessTokenHandler
         try {
             sessionService.revokeAccessToken(ipvSessionItem);
             return OAuth2Error.INVALID_GRANT.setDescription(AUTH_CODE_USED_TOO_MANY_TIMES);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | ConditionalCheckFailedException e) {
             LOGGER.error(LogHelper.buildErrorMessage("Failed to revoke access token.", e));
             return OAuth2Error.INVALID_GRANT.setDescription("Failed to revoke access token");
         }

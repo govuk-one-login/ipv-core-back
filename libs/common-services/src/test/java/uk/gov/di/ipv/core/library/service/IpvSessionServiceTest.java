@@ -6,6 +6,9 @@ import com.nimbusds.oauth2.sdk.token.BearerAccessToken;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
@@ -345,7 +348,7 @@ class IpvSessionServiceTest {
     }
 
     @Test
-    void shouldRevokeAccessTokenOnSessionItem() {
+    void shouldRevokeAccessTokenOnSessionItem() throws ConditionalCheckFailedException {
         BearerAccessToken accessToken = new BearerAccessToken("test-access-token");
         IpvSessionItem ipvSessionItem = new IpvSessionItem();
         ipvSessionItem.setIpvSessionId(SecureTokenHelper.getInstance().generate());
@@ -354,12 +357,37 @@ class IpvSessionServiceTest {
 
         ipvSessionService.revokeAccessToken(ipvSessionItem);
 
-        verify(mockDataStore).update(ipvSessionItemArgumentCaptor.capture());
+        verify(mockDataStore)
+                .updateItemIfAttributeNotExists(
+                        ipvSessionItemArgumentCaptor.capture(),
+                        eq("accessTokenMetadata.revokedAtDateTime"));
         assertNotNull(
                 ipvSessionItemArgumentCaptor
                         .getValue()
                         .getAccessTokenMetadata()
                         .getRevokedAtDateTime());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"2026-12-11T11:58:59Z"})
+    void shouldThrowIfRevokeAccessTokenCannotUpdateDataStore(String revokedAtDateTime)
+            throws ConditionalCheckFailedException {
+        BearerAccessToken accessToken = new BearerAccessToken("test-access-token");
+        IpvSessionItem ipvSessionItem = new IpvSessionItem();
+        AccessTokenMetadata accessTokenMetadata = new AccessTokenMetadata();
+        accessTokenMetadata.setRevokedAtDateTime(revokedAtDateTime);
+        ipvSessionItem.setIpvSessionId(SecureTokenHelper.getInstance().generate());
+        ipvSessionItem.setAccessToken(accessToken.getValue());
+        ipvSessionItem.setAccessTokenMetadata(accessTokenMetadata);
+
+        when(mockDataStore.updateItemIfAttributeNotExists(
+                        any(), eq("accessTokenMetadata.revokedAtDateTime")))
+                .thenThrow(new ConditionalCheckFailedException());
+
+        assertThrows(
+                ConditionalCheckFailedException.class,
+                () -> ipvSessionService.revokeAccessToken(ipvSessionItem));
     }
 
     @Test

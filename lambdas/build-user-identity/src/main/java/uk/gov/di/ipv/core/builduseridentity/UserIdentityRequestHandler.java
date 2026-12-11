@@ -11,6 +11,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import uk.gov.di.ipv.core.library.annotations.ExcludeFromGeneratedCoverageReport;
 import uk.gov.di.ipv.core.library.exceptions.ClientOauthSessionNotFoundException;
+import uk.gov.di.ipv.core.library.exceptions.ConditionalCheckFailedException;
 import uk.gov.di.ipv.core.library.exceptions.ExpiredAccessTokenException;
 import uk.gov.di.ipv.core.library.exceptions.InvalidScopeException;
 import uk.gov.di.ipv.core.library.exceptions.IpvSessionNotFoundException;
@@ -115,7 +116,12 @@ public abstract class UserIdentityRequestHandler {
 
     protected void closeSession(IpvSessionItem ipvSessionItem) {
         // Invalidate the access token
-        ipvSessionService.revokeAccessToken(ipvSessionItem);
+        try {
+            ipvSessionService.revokeAccessToken(ipvSessionItem);
+        } catch (ConditionalCheckFailedException e) {
+            LOGGER.error(
+                    LogHelper.buildLogMessage("Failed to revoke access token: " + e.getMessage()));
+        }
         try {
             // Clear the session VC store
             sessionCredentialsService.deleteSessionCredentials(ipvSessionItem.getIpvSessionId());

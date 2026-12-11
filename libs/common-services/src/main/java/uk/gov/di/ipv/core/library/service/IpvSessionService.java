@@ -2,7 +2,6 @@ package uk.gov.di.ipv.core.library.service;
 
 import com.nimbusds.oauth2.sdk.ErrorObject;
 import com.nimbusds.oauth2.sdk.token.BearerAccessToken;
-import com.nimbusds.oauth2.sdk.util.StringUtils;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -183,13 +182,13 @@ public class IpvSessionService {
         dataStore.updateItemIfAttributeNotExists(ipvSessionItem, "accessToken");
     }
 
-    public void revokeAccessToken(IpvSessionItem ipvSessionItem) throws IllegalArgumentException {
+    public void revokeAccessToken(IpvSessionItem ipvSessionItem)
+            throws IllegalArgumentException, ConditionalCheckFailedException {
         AccessTokenMetadata accessTokenMetadata = ipvSessionItem.getAccessTokenMetadata();
-        if (StringUtils.isBlank(accessTokenMetadata.getRevokedAtDateTime())) {
-            accessTokenMetadata.setRevokedAtDateTime(Instant.now().toString());
-            ipvSessionItem.setAccessTokenMetadata(accessTokenMetadata);
-            updateIpvSession(ipvSessionItem);
-        }
+        accessTokenMetadata.setRevokedAtDateTime(Instant.now().toString());
+        ipvSessionItem.setAccessTokenMetadata(accessTokenMetadata);
+        dataStore.updateItemIfAttributeNotExists(
+                ipvSessionItem, "accessTokenMetadata.revokedAtDateTime");
     }
 
     public void updateIpvSession(IpvSessionItem updatedIpvSessionItem) {

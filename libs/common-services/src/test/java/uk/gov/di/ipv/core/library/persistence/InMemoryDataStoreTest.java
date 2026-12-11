@@ -1,6 +1,7 @@
 package uk.gov.di.ipv.core.library.persistence;
 
 import org.junit.jupiter.api.Test;
+import uk.gov.di.ipv.core.library.dto.AccessTokenMetadata;
 import uk.gov.di.ipv.core.library.enums.Vot;
 import uk.gov.di.ipv.core.library.exceptions.ConditionalCheckFailedException;
 import uk.gov.di.ipv.core.library.exceptions.ItemAlreadyExistsException;
@@ -11,6 +12,7 @@ import uk.gov.di.ipv.core.library.persistence.item.IpvSessionItem;
 import uk.gov.di.ipv.core.library.persistence.item.SessionCredentialItem;
 import uk.gov.di.ipv.core.library.persistence.item.VcStoreItem;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -264,6 +266,23 @@ class InMemoryDataStoreTest {
     }
 
     @Test
+    void updateItemIfAttributeNotExistsWritesWhenNoNestedAttributeExists() throws Exception {
+        var store = new InMemoryDataStore<>(UUID.randomUUID().toString(), IpvSessionItem.class);
+        var id = "test-id";
+
+        var item = new IpvSessionItem();
+        item.setIpvSessionId(id);
+        item.setAccessToken("new-token");
+        AccessTokenMetadata accessTokenMetadata = new AccessTokenMetadata();
+        accessTokenMetadata.setCreationDateTime(Instant.now().toString());
+        accessTokenMetadata.setRevokedAtDateTime(Instant.now().toString());
+        item.setAccessTokenMetadata(accessTokenMetadata);
+        store.updateItemIfAttributeNotExists(item, "accessTokenMetadata.revokedAtDateTime");
+
+        assertEquals(accessTokenMetadata, store.getItem(id).getAccessTokenMetadata());
+    }
+
+    @Test
     void updateItemIfAttributeNotExistsWritesWhenAttributeNotSet() throws Exception {
         var store = new InMemoryDataStore<>(UUID.randomUUID().toString(), IpvSessionItem.class);
         var id = "test-id";
@@ -278,6 +297,25 @@ class InMemoryDataStoreTest {
         store.updateItemIfAttributeNotExists(update, "accessToken");
 
         assertEquals(update, store.getItem(id));
+    }
+
+    @Test
+    void updateItemIfAttributeNotExistsWritesWhenNestedAttributeNotSet() throws Exception {
+        var store = new InMemoryDataStore<>(UUID.randomUUID().toString(), IpvSessionItem.class);
+        var id = "test-id";
+
+        var item = new IpvSessionItem();
+        item.setIpvSessionId(id);
+        item.setAccessToken("new-token");
+        AccessTokenMetadata accessTokenMetadata = new AccessTokenMetadata();
+        accessTokenMetadata.setCreationDateTime(Instant.now().toString());
+        item.setAccessTokenMetadata(accessTokenMetadata);
+        store.updateItemIfAttributeNotExists(item, "accessToken");
+
+        accessTokenMetadata.setRevokedAtDateTime(Instant.now().toString());
+        store.updateItemIfAttributeNotExists(item, "accessTokenMetadata.revokedAtDateTime");
+
+        assertEquals(accessTokenMetadata, store.getItem(id).getAccessTokenMetadata());
     }
 
     @Test
@@ -296,6 +334,30 @@ class InMemoryDataStoreTest {
         assertThrows(
                 ConditionalCheckFailedException.class,
                 () -> store.updateItemIfAttributeNotExists(update, "accessToken"));
+    }
+
+    @Test
+    void updateItemIfAttributeNotExistsThrowsWhenNestedAttributeAlreadySet()
+            throws ConditionalCheckFailedException {
+        var store = new InMemoryDataStore<>(UUID.randomUUID().toString(), IpvSessionItem.class);
+        var id = "test-id";
+
+        var item = new IpvSessionItem();
+        item.setIpvSessionId(id);
+        item.setAccessToken("new-token");
+        AccessTokenMetadata accessTokenMetadata = new AccessTokenMetadata();
+        accessTokenMetadata.setCreationDateTime(Instant.now().toString());
+        accessTokenMetadata.setRevokedAtDateTime(Instant.now().toString());
+        item.setAccessTokenMetadata(accessTokenMetadata);
+        store.create(item);
+
+        accessTokenMetadata.setRevokedAtDateTime(Instant.now().toString());
+
+        assertThrows(
+                ConditionalCheckFailedException.class,
+                () ->
+                        store.updateItemIfAttributeNotExists(
+                                item, "accessTokenMetadata.revokedAtDateTime"));
     }
 
     @Test
