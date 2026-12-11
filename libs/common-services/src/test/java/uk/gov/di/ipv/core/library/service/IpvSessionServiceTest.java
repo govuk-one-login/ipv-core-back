@@ -345,7 +345,7 @@ class IpvSessionServiceTest {
     }
 
     @Test
-    void shouldRevokeAccessTokenOnSessionItem() {
+    void shouldRevokeAccessTokenOnSessionItem() throws ConditionalCheckFailedException {
         BearerAccessToken accessToken = new BearerAccessToken("test-access-token");
         IpvSessionItem ipvSessionItem = new IpvSessionItem();
         ipvSessionItem.setIpvSessionId(SecureTokenHelper.getInstance().generate());
@@ -354,12 +354,29 @@ class IpvSessionServiceTest {
 
         ipvSessionService.revokeAccessToken(ipvSessionItem);
 
-        verify(mockDataStore).update(ipvSessionItemArgumentCaptor.capture());
+        verify(mockDataStore)
+                .updateItemIfAttributeNotExists(
+                        ipvSessionItemArgumentCaptor.capture(),
+                        eq("accessTokenMetadata.revokedAtDateTime"));
         assertNotNull(
                 ipvSessionItemArgumentCaptor
                         .getValue()
                         .getAccessTokenMetadata()
                         .getRevokedAtDateTime());
+    }
+
+    @Test
+    void shouldThrowIfCannotRevokeAccessTokenOnSessionItem()
+            throws ConditionalCheckFailedException {
+        IpvSessionItem ipvSessionItem = new IpvSessionItem();
+        ipvSessionItem.setAccessTokenMetadata(new AccessTokenMetadata());
+        when(mockDataStore.updateItemIfAttributeNotExists(
+                        any(), eq("accessTokenMetadata.revokedAtDateTime")))
+                .thenThrow(new ConditionalCheckFailedException());
+
+        assertThrows(
+                ConditionalCheckFailedException.class,
+                () -> ipvSessionService.revokeAccessToken(ipvSessionItem));
     }
 
     @Test

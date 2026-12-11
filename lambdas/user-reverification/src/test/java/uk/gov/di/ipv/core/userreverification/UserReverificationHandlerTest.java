@@ -26,6 +26,7 @@ import uk.gov.di.ipv.core.library.domain.ReverificationFailureCode;
 import uk.gov.di.ipv.core.library.domain.ReverificationResponse;
 import uk.gov.di.ipv.core.library.domain.ReverificationStatus;
 import uk.gov.di.ipv.core.library.dto.AccessTokenMetadata;
+import uk.gov.di.ipv.core.library.exceptions.ConditionalCheckFailedException;
 import uk.gov.di.ipv.core.library.exceptions.IpvSessionNotFoundException;
 import uk.gov.di.ipv.core.library.helpers.SecureTokenHelper;
 import uk.gov.di.ipv.core.library.persistence.item.ClientOAuthSessionItem;
@@ -50,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -283,6 +285,34 @@ class UserReverificationHandlerTest {
 
         ArgumentCaptor<AuditEvent> auditEventCaptor = ArgumentCaptor.forClass(AuditEvent.class);
         verify(mockAuditService, times(0)).sendAuditEvent(auditEventCaptor.capture());
+    }
+
+    @Test
+    void shouldReturnErrorResponseWhenAccessTokenCannotBeRevoked() throws Exception {
+        AccessTokenMetadata revokedAccessTokenMetadata = new AccessTokenMetadata();
+        ipvSessionItem.setAccessTokenMetadata(revokedAccessTokenMetadata);
+        when(mockClientOAuthSessionDetailsService.getClientOAuthSession(any()))
+                .thenReturn(clientOAuthSessionItem);
+        when(mockIpvSessionService.getIpvSessionByAccessToken(TEST_ACCESS_TOKEN))
+                .thenReturn(ipvSessionItem);
+
+        doThrow(new ConditionalCheckFailedException())
+                .when(mockIpvSessionService)
+                .revokeAccessToken(ipvSessionItem);
+
+        APIGatewayProxyResponseEvent response =
+                userReverificationHandler.handleRequest(testEvent, mockContext);
+        Map<String, Object> responseBody =
+                OBJECT_MAPPER.readValue(response.getBody(), new TypeReference<>() {});
+
+        assertEquals(403, response.getStatusCode());
+        assertEquals(OAuth2Error.ACCESS_DENIED.getCode(), responseBody.get("error"));
+        assertEquals(
+                OAuth2Error.ACCESS_DENIED
+                        .appendDescription(" - The access token is already revoked")
+                        .getDescription(),
+                responseBody.get("error_description"));
+        verify(mockSessionCredentialsService, never()).deleteSessionCredentials(any());
     }
 
     @Test

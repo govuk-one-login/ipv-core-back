@@ -11,6 +11,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import uk.gov.di.ipv.core.library.annotations.ExcludeFromGeneratedCoverageReport;
 import uk.gov.di.ipv.core.library.exceptions.ClientOauthSessionNotFoundException;
+import uk.gov.di.ipv.core.library.exceptions.ConditionalCheckFailedException;
 import uk.gov.di.ipv.core.library.exceptions.ExpiredAccessTokenException;
 import uk.gov.di.ipv.core.library.exceptions.InvalidScopeException;
 import uk.gov.di.ipv.core.library.exceptions.IpvSessionNotFoundException;
@@ -113,7 +114,8 @@ public abstract class UserIdentityRequestHandler {
         return clientOAuthSessionItem;
     }
 
-    protected void closeSession(IpvSessionItem ipvSessionItem) {
+    protected void closeSession(IpvSessionItem ipvSessionItem)
+            throws ConditionalCheckFailedException {
         // Invalidate the access token
         ipvSessionService.revokeAccessToken(ipvSessionItem);
         try {
@@ -147,6 +149,17 @@ public abstract class UserIdentityRequestHandler {
                 OAuth2Error.ACCESS_DENIED.getHTTPStatusCode(),
                 OAuth2Error.ACCESS_DENIED
                         .appendDescription(" - The supplied access token has been revoked")
+                        .toJSONObject());
+    }
+
+    protected APIGatewayProxyResponseEvent
+            getUnableToRevokeAccessTokenApiGatewayProxyResponseEvent() {
+        LOGGER.error(
+                "User credential could not be retrieved. The access token could not be revoked. It may have already been revoked by a concurrent request.");
+        return ApiGatewayResponseGenerator.proxyJsonResponse(
+                OAuth2Error.ACCESS_DENIED.getHTTPStatusCode(),
+                OAuth2Error.ACCESS_DENIED
+                        .appendDescription(" - The access token is already revoked")
                         .toJSONObject());
     }
 
