@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.di.ipv.core.library.domain.IpvJourneyTypes.INITIAL_JOURNEY_SELECTION;
@@ -345,7 +346,7 @@ class IpvSessionServiceTest {
     }
 
     @Test
-    void shouldRevokeAccessTokenOnSessionItem() {
+    void shouldRevokeAccessTokenOnSessionItem() throws ConditionalCheckFailedException {
         BearerAccessToken accessToken = new BearerAccessToken("test-access-token");
         IpvSessionItem ipvSessionItem = new IpvSessionItem();
         ipvSessionItem.setIpvSessionId(SecureTokenHelper.getInstance().generate());
@@ -360,6 +361,22 @@ class IpvSessionServiceTest {
                         .getValue()
                         .getAccessTokenMetadata()
                         .getRevokedAtDateTime());
+    }
+
+    @Test
+    void shouldNotAttemptToRevokeAccessTokenIfSessionItemAlreadyRevoked()
+            throws ConditionalCheckFailedException {
+        BearerAccessToken accessToken = new BearerAccessToken("test-access-token");
+        IpvSessionItem ipvSessionItem = new IpvSessionItem();
+        AccessTokenMetadata accessTokenMetadata = new AccessTokenMetadata();
+        accessTokenMetadata.setRevokedAtDateTime(Instant.now().toString());
+        ipvSessionItem.setIpvSessionId(SecureTokenHelper.getInstance().generate());
+        ipvSessionItem.setAccessToken(accessToken.getValue());
+        ipvSessionItem.setAccessTokenMetadata(accessTokenMetadata);
+
+        ipvSessionService.revokeAccessToken(ipvSessionItem);
+
+        verify(mockDataStore, never()).update(any());
     }
 
     @Test
