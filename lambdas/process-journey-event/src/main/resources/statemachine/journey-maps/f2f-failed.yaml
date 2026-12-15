@@ -11,10 +11,36 @@ states:
   FAILED:
     events:
       next:
-        targetState: F2F_FAILED_PAGE
+        targetState: RESET_IDENTITY
 
   # Journey states
+  RESET_IDENTITY:
+    response:
+      type: process
+      lambda: reset-identity
+      lambdaInput:
+        resetType: PENDING_F2F_ALL
+    events:
+      next:
+        targetState: F2F_FAILED_PAGE_AFTER_RESET
 
+  F2F_FAILED_PAGE_AFTER_RESET:
+    response:
+      type: page
+      pageId: pyi-f2f-technical
+    events:
+      next:
+        targetJourney: INITIAL_JOURNEY_SELECTION
+        targetState: START
+      end:
+        targetState: RETURN_TO_RP
+
+  RETURN_TO_RP:
+    response:
+      type: process
+      lambda: build-client-oauth-response
+
+  # PYIC-9411 The next three states are old journey states, delete once no-one can be in these
   F2F_FAILED_PAGE:
     response:
       type: page
@@ -46,7 +72,3 @@ states:
       next:
         targetState: RETURN_TO_RP
 
-  RETURN_TO_RP:
-    response:
-      type: process
-      lambda: build-client-oauth-response

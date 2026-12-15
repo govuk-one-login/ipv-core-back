@@ -92,7 +92,7 @@ class StoredIdentityServiceTest {
 
         // Act
         var si =
-                storedIdentityService.getStoredIdentityForEvcs(
+                storedIdentityService.createStoredIdentityForEvcs(
                         USER_ID, vcs, STRONGEST_MATCHED_VOT, P2);
 
         // Assert
@@ -135,7 +135,7 @@ class StoredIdentityServiceTest {
                 assertThrows(
                         FailedToCreateStoredIdentityForEvcsException.class,
                         () ->
-                                storedIdentityService.getStoredIdentityForEvcs(
+                                storedIdentityService.createStoredIdentityForEvcs(
                                         USER_ID, List.of(), STRONGEST_MATCHED_VOT, P2));
 
         assertEquals("Failed to generate the identity claim", exception.getMessage());
@@ -148,7 +148,7 @@ class StoredIdentityServiceTest {
                 assertThrows(
                         FailedToCreateStoredIdentityForEvcsException.class,
                         () ->
-                                storedIdentityService.getStoredIdentityForEvcs(
+                                storedIdentityService.createStoredIdentityForEvcs(
                                         USER_ID, List.of(), null, P1));
 
         assertEquals("No strongest matched vot found for user", exception.getMessage());
