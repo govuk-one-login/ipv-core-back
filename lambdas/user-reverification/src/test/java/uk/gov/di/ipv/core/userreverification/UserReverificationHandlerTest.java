@@ -313,6 +313,7 @@ class UserReverificationHandlerTest {
                         .getDescription(),
                 responseBody.get("error_description"));
         verify(mockSessionCredentialsService, never()).deleteSessionCredentials(any());
+        verify(mockAuditService, never()).sendAuditEvent(any());
     }
 
     @Test

@@ -141,10 +141,10 @@ public class BuildUserIdentityHandler extends UserIdentityRequestHandler
                 userIdentity.getVcs().add(ipvSessionItem.getRiskAssessmentCredential());
             }
 
+            closeSession(ipvSessionItem);
+
             sendIdentityIssuedAuditEvent(
                     achievedVot, thresholdVot, auditEventUser, contraIndicators, userIdentity);
-
-            closeSession(ipvSessionItem);
 
             var message =
                     new StringMapMessage()
