@@ -102,6 +102,22 @@ export const getIdentity = async (
   return body;
 };
 
+export const getIdentityRaw = async (
+  tokenResponse: TokenResponse,
+): Promise<{ status: number; body: { error?: string } }> => {
+  const response = await fetch(`${config.core.externalApiUrl}/user-identity`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${tokenResponse.access_token}`,
+      "content-type": "application/json",
+    },
+  });
+
+  const body = await response.json();
+
+  return { status: response.status, body: body };
+};
+
 export const getMfaResetResult = async (
   tokenResponse: TokenResponse,
 ): Promise<MfaResetResult> => {
