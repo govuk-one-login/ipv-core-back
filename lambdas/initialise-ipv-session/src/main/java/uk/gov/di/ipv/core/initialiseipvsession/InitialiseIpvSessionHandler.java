@@ -35,6 +35,7 @@ import uk.gov.di.ipv.core.library.auditing.extension.AuditExtensionsIpvJourneySt
 import uk.gov.di.ipv.core.library.auditing.restricted.AuditRestrictedDeviceInformation;
 import uk.gov.di.ipv.core.library.domain.ErrorResponse;
 import uk.gov.di.ipv.core.library.enums.Vot;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.helpers.ApiGatewayResponseGenerator;
 import uk.gov.di.ipv.core.library.helpers.EmbeddedMetricHelper;
 import uk.gov.di.ipv.core.library.helpers.LogHelper;
@@ -264,6 +265,10 @@ public class InitialiseIpvSessionHandler
             LOGGER.error(LogHelper.buildErrorMessage("Failed to parse the decrypted JWE.", e));
             return ApiGatewayResponseGenerator.proxyJsonResponse(
                     HttpStatusCode.BAD_REQUEST, ErrorResponse.INVALID_SESSION_REQUEST);
+        } catch (JwksRequestTimeoutException e) {
+            LOGGER.error(LogHelper.buildErrorMessage("Timed out fetching client JWKS", e));
+            return ApiGatewayResponseGenerator.proxyJsonResponse(
+                    HttpStatusCode.GATEWAY_TIMEOUT, ErrorResponse.JWKS_REQUEST_TIMED_OUT);
         } catch (JarValidationException e) {
             LOGGER.warn(
                     LogHelper.buildErrorMessage(

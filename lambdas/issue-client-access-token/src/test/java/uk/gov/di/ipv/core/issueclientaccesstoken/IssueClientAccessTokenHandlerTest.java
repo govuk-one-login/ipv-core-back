@@ -26,9 +26,11 @@ import uk.gov.di.ipv.core.issueclientaccesstoken.exception.ClientAuthenticationE
 import uk.gov.di.ipv.core.issueclientaccesstoken.service.AccessTokenService;
 import uk.gov.di.ipv.core.issueclientaccesstoken.validation.TokenRequestValidator;
 import uk.gov.di.ipv.core.library.config.domain.Config;
+import uk.gov.di.ipv.core.library.domain.ErrorResponse;
 import uk.gov.di.ipv.core.library.dto.AuthorizationCodeMetadata;
 import uk.gov.di.ipv.core.library.exceptions.ConditionalCheckFailedException;
 import uk.gov.di.ipv.core.library.exceptions.IpvSessionNotFoundException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.helpers.SecureTokenHelper;
 import uk.gov.di.ipv.core.library.persistence.item.ClientOAuthSessionItem;
 import uk.gov.di.ipv.core.library.persistence.item.IpvSessionItem;
@@ -38,6 +40,7 @@ import uk.gov.di.ipv.core.library.service.IpvSessionService;
 import uk.gov.di.ipv.core.library.testhelpers.unit.LogCollector;
 import uk.gov.di.ipv.core.library.validation.ValidationResult;
 
+import java.net.http.HttpTimeoutException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -300,6 +303,34 @@ class IssueClientAccessTokenHandlerTest {
         assertEquals(HTTPResponse.SC_UNAUTHORIZED, response.getStatusCode());
         assertEquals(OAuth2Error.INVALID_CLIENT.getCode(), errorResponse.getCode());
         assertEquals("Client authentication failed", errorResponse.getDescription());
+    }
+
+    @Test
+    void shouldReturn504WhenJwksRequestTimesOut() throws Exception {
+        // Arrange
+        var event = new APIGatewayProxyRequestEvent();
+        var tokenRequestBody =
+                "code="
+                        + TEST_AUTHORIZATION_CODE
+                        + "&redirect_uri=http://test.com&grant_type=authorization_code&client_id=test_client_id";
+        event.setBody(tokenRequestBody);
+        doThrow(
+                        new JwksRequestTimeoutException(
+                                "Request to fetch JWKSet timed out",
+                                new HttpTimeoutException("request timed out")))
+                .when(mockTokenRequestValidator)
+                .authenticateClient(any());
+
+        // Act
+        var response = handler.handleRequest(event, mockContext);
+
+        // Assert
+        var errorResponse = createErrorObjectFromResponse(response.getBody());
+        assertEquals(HttpStatusCode.GATEWAY_TIMEOUT, response.getStatusCode());
+        assertEquals(OAuth2Error.SERVER_ERROR.getCode(), errorResponse.getCode());
+        assertEquals(
+                ErrorResponse.JWKS_REQUEST_TIMED_OUT.getMessage(), errorResponse.getDescription());
+        verify(mockSessionService, never()).getIpvSessionByAuthorizationCode(any());
     }
 
     @Test

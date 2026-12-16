@@ -22,10 +22,12 @@ import uk.gov.di.ipv.core.issueclientaccesstoken.service.AccessTokenService;
 import uk.gov.di.ipv.core.issueclientaccesstoken.service.ClientAuthJwtIdService;
 import uk.gov.di.ipv.core.issueclientaccesstoken.validation.TokenRequestValidator;
 import uk.gov.di.ipv.core.library.annotations.ExcludeFromGeneratedCoverageReport;
+import uk.gov.di.ipv.core.library.domain.ErrorResponse;
 import uk.gov.di.ipv.core.library.dto.AuthorizationCodeMetadata;
 import uk.gov.di.ipv.core.library.exceptions.ClientOauthSessionNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.ConditionalCheckFailedException;
 import uk.gov.di.ipv.core.library.exceptions.IpvSessionNotFoundException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.helpers.ApiGatewayResponseGenerator;
 import uk.gov.di.ipv.core.library.helpers.LogHelper;
 import uk.gov.di.ipv.core.library.oauthkeyservice.OAuthKeyService;
@@ -195,6 +197,14 @@ public class IssueClientAccessTokenHandler
 
             LOGGER.error(LogHelper.buildErrorMessage("Client authentication failed", error));
 
+            return ApiGatewayResponseGenerator.proxyJsonResponse(
+                    error.getHTTPStatusCode(), error.toJSONObject());
+        } catch (JwksRequestTimeoutException e) {
+            var error =
+                    OAuth2Error.SERVER_ERROR
+                            .setHTTPStatusCode(HttpStatusCode.GATEWAY_TIMEOUT)
+                            .setDescription(ErrorResponse.JWKS_REQUEST_TIMED_OUT.getMessage());
+            LOGGER.error(LogHelper.buildErrorMessage("Timed out fetching client JWKS", e));
             return ApiGatewayResponseGenerator.proxyJsonResponse(
                     error.getHTTPStatusCode(), error.toJSONObject());
         } catch (IpvSessionNotFoundException | ClientOauthSessionNotFoundException e) {

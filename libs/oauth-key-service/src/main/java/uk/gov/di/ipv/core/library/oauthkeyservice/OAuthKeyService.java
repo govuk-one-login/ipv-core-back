@@ -13,17 +13,21 @@ import uk.gov.di.ipv.core.library.dto.OauthCriConfig;
 import uk.gov.di.ipv.core.library.exceptions.ConfigException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParameterNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.ConfigParseException;
+import uk.gov.di.ipv.core.library.exceptions.JwksRequestTimeoutException;
 import uk.gov.di.ipv.core.library.helpers.LogHelper;
 import uk.gov.di.ipv.core.library.oauthkeyservice.domain.CachedJWKSet;
 import uk.gov.di.ipv.core.library.service.ConfigService;
 import uk.gov.di.ipv.core.library.tracing.TracingHttpClient;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.text.ParseException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,6 +36,7 @@ import static com.nimbusds.jose.jwk.KeyUse.SIGNATURE;
 import static com.nimbusds.oauth2.sdk.http.HTTPResponse.SC_OK;
 import static java.time.temporal.ChronoUnit.MINUTES;
 import static uk.gov.di.ipv.core.library.helpers.LogHelper.LogField.LOG_CLIENT_ID;
+import static uk.gov.di.ipv.core.library.helpers.LogHelper.LogField.LOG_JWKS_REQUEST_TIMEOUT_SECONDS;
 import static uk.gov.di.ipv.core.library.helpers.LogHelper.LogField.LOG_JWKS_URL;
 import static uk.gov.di.ipv.core.library.helpers.LogHelper.LogField.LOG_KEY_ID;
 import static uk.gov.di.ipv.core.library.helpers.LogHelper.LogField.LOG_STATUS_CODE;
@@ -130,28 +135,42 @@ public class OAuthKeyService {
     }
 
     private JWKSet getCachedJWKSet(URI jwksUrl) {
-        var cachedJWKSet =
-                cachedJwkSets.compute(
-                        jwksUrl,
-                        (key, existingCachedJWKSet) -> {
-                            if (existingCachedJWKSet != null && !existingCachedJWKSet.isExpired()) {
-                                return existingCachedJWKSet;
-                            }
-                            try {
-                                return createCachedJWKSet(jwksUrl);
-                            } catch (Exception e) {
-                                LOGGER.error(
-                                        LogHelper.buildErrorMessage(
-                                                        "Error creating cached JWK set", e)
-                                                .with(LOG_JWKS_URL.getFieldName(), jwksUrl));
-                                return existingCachedJWKSet;
-                            }
-                        });
-        if (cachedJWKSet == null) {
-            throw new ConfigParseException(
-                    "Cached JWK set cannot be retrieved, nor does it have a cached value.");
+        // Lock-free fast path: the common case is a fresh cache hit.
+        var cachedJWKSet = cachedJwkSets.get(jwksUrl);
+        if (cachedJWKSet != null && !cachedJWKSet.isExpired()) {
+            return cachedJWKSet.jwkSet();
         }
-        return cachedJWKSet.jwkSet();
+        // compute() locks only this key's bin, so concurrent callers for the same URI wait here
+        // and then see the refreshed entry instead of fetching again.
+        return cachedJwkSets.compute(jwksUrl, this::refreshIfExpired).jwkSet();
+    }
+
+    private CachedJWKSet refreshIfExpired(URI jwksUrl, CachedJWKSet existingCachedJWKSet) {
+        if (existingCachedJWKSet != null && !existingCachedJWKSet.isExpired()) {
+            return existingCachedJWKSet;
+        }
+
+        try {
+            return createCachedJWKSet(jwksUrl);
+        } catch (JwksRequestTimeoutException e) {
+            if (existingCachedJWKSet == null) {
+                throw e;
+            }
+            LOGGER.warn(
+                    LogHelper.buildErrorMessage(
+                                    "JWKS request timed out, using expired cached JWK set", e)
+                            .with(LOG_JWKS_URL.getFieldName(), jwksUrl));
+        } catch (Exception e) {
+            LOGGER.error(
+                    LogHelper.buildErrorMessage("Error creating cached JWK set", e)
+                            .with(LOG_JWKS_URL.getFieldName(), jwksUrl));
+            if (existingCachedJWKSet == null) {
+                throw new ConfigParseException(
+                        "Cached JWK set cannot be retrieved, nor does it have a cached value.");
+            }
+        }
+
+        return existingCachedJWKSet;
     }
 
     private CachedJWKSet createCachedJWKSet(URI jwksEndpoint)
@@ -163,11 +182,17 @@ public class OAuthKeyService {
 
     private JWKSet getJWKSetFromJwksEndpoint(URI jwksEndpoint)
             throws IOException, ParseException, ConfigException {
+        var timeoutDuration =
+                Duration.ofSeconds(configService.getJwksRequestTimeoutDurationSeconds());
         try {
             LOGGER.info(LogHelper.buildLogMessage("Retrieving JWKSet from well-known endpoint"));
-            var request = HttpRequest.newBuilder().uri(jwksEndpoint).GET().build();
-            var httpResponse = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-
+            var request =
+                    HttpRequest.newBuilder()
+                            .uri(jwksEndpoint)
+                            .timeout(timeoutDuration)
+                            .GET()
+                            .build();
+            var httpResponse = sendUnwrappingTimeout(request);
             if (httpResponse.statusCode() != SC_OK) {
                 LOGGER.error(
                         LogHelper.buildLogMessage("Error retrieving JWKS")
@@ -177,6 +202,14 @@ public class OAuthKeyService {
             }
 
             return JWKSet.parse(httpResponse.body());
+        } catch (HttpTimeoutException e) {
+            LOGGER.error(
+                    LogHelper.buildErrorMessage("JWKS request timed out", e)
+                            .with(LOG_JWKS_URL.getFieldName(), jwksEndpoint)
+                            .with(
+                                    LOG_JWKS_REQUEST_TIMEOUT_SECONDS.getFieldName(),
+                                    timeoutDuration.toSeconds()));
+            throw new JwksRequestTimeoutException("Request to fetch JWKSet timed out", e);
         } catch (IOException | java.text.ParseException e) {
             LOGGER.error(
                     LogHelper.buildErrorMessage("Error parsing JWKSet key", e)
@@ -188,6 +221,20 @@ public class OAuthKeyService {
                     LogHelper.buildErrorMessage("Interrupted while trying to fetch JWKSet.", e)
                             .with(LOG_JWKS_URL.getFieldName(), jwksEndpoint));
             throw new ConfigException("Interrupted while trying to fetch JWKSet");
+        }
+    }
+
+    // TracingHttpClient wraps IOExceptions from its retry attempt in UncheckedIOException,
+    // so a timeout on the retry would otherwise bypass the HttpTimeoutException handling.
+    private HttpResponse<String> sendUnwrappingTimeout(HttpRequest request)
+            throws IOException, InterruptedException {
+        try {
+            return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (UncheckedIOException e) {
+            if (e.getCause() instanceof HttpTimeoutException timeoutException) {
+                throw timeoutException;
+            }
+            throw e;
         }
     }
 }
