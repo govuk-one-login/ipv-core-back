@@ -47,6 +47,6 @@ export interface World extends CucumberWorld {
   oauthState?: string;
   strategicAppPollResult?: JourneyResponse;
 
-  // Token exchange results
-  tokenExchangeResults?: { status: number; body: { error?: string } }[];
+  // Request results
+  requestResults?: { status: number; body: { error?: string } }[];
 }
