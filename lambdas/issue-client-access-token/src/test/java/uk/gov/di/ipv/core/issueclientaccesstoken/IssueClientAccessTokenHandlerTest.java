@@ -391,6 +391,35 @@ class IssueClientAccessTokenHandlerTest {
     }
 
     @Test
+    void shouldReturnInvalidGrantWhenAccessTokenAlreadyRevoked() throws Exception {
+        APIGatewayProxyRequestEvent event = new APIGatewayProxyRequestEvent();
+        String tokenRequestBody =
+                "code="
+                        + TEST_AUTHORIZATION_CODE
+                        + "&redirect_uri=http://example.com&grant_type=authorization_code&client_id=test_client_id";
+        event.setBody(tokenRequestBody);
+
+        when(mockAccessTokenService.validateAuthorizationGrant(any()))
+                .thenReturn(ValidationResult.createValidResult());
+        sessionItem.setAccessToken(TEST_ACCESS_TOKEN);
+        when(mockSessionService.getIpvSessionByAuthorizationCode(TEST_AUTHORIZATION_CODE))
+                .thenReturn(sessionItem);
+        when(mockClientOAuthSessionService.getClientOAuthSession(any()))
+                .thenReturn(getClientOAuthSessionItem());
+
+        doThrow(new ConditionalCheckFailedException())
+                .when(mockSessionService)
+                .revokeAccessToken(sessionItem);
+
+        APIGatewayProxyResponseEvent response = handler.handleRequest(event, mockContext);
+
+        ErrorObject errorResponse = createErrorObjectFromResponse(response.getBody());
+        assertEquals(HTTPResponse.SC_BAD_REQUEST, response.getStatusCode());
+        assertEquals(OAuth2Error.INVALID_GRANT.getCode(), errorResponse.getCode());
+        assertEquals("Authorization code used too many times", errorResponse.getDescription());
+    }
+
+    @Test
     void shouldReturn400WhenRedirectURLsDoNotMatch() throws Exception {
         APIGatewayProxyRequestEvent event = new APIGatewayProxyRequestEvent();
         String tokenRequestBody =

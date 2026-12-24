@@ -34,6 +34,7 @@ import uk.gov.di.ipv.core.library.domain.UserIdentity;
 import uk.gov.di.ipv.core.library.dto.AccessTokenMetadata;
 import uk.gov.di.ipv.core.library.enums.Vot;
 import uk.gov.di.ipv.core.library.exceptions.CiExtractionException;
+import uk.gov.di.ipv.core.library.exceptions.ConditionalCheckFailedException;
 import uk.gov.di.ipv.core.library.exceptions.HttpResponseExceptionWithErrorBody;
 import uk.gov.di.ipv.core.library.exceptions.IpvSessionNotFoundException;
 import uk.gov.di.ipv.core.library.exceptions.UnrecognisedCiException;
@@ -811,6 +812,36 @@ class BuildUserIdentityHandlerTest {
                 responseBody.get("error_description"));
         verify(mockClientOAuthSessionDetailsService, times(0)).getClientOAuthSession(any());
         verify(mockSessionCredentialsService, never()).deleteSessionCredentials(any());
+    }
+
+    @Test
+    void shouldReturnErrorResponseWhenAccessTokenCannotBeRevoked() throws Exception {
+        AccessTokenMetadata revokedAccessTokenMetadata = new AccessTokenMetadata();
+        ipvSessionItem.setAccessTokenMetadata(revokedAccessTokenMetadata);
+        when(mockClientOAuthSessionDetailsService.getClientOAuthSession(any()))
+                .thenReturn(clientOAuthSessionItem);
+        when(mockUserIdentityService.generateUserIdentity(any(), any(), any(), any(), any()))
+                .thenReturn(userIdentity);
+        when(mockIpvSessionService.getIpvSessionByAccessToken(TEST_ACCESS_TOKEN))
+                .thenReturn(ipvSessionItem);
+
+        doThrow(new ConditionalCheckFailedException())
+                .when(mockIpvSessionService)
+                .revokeAccessToken(ipvSessionItem);
+
+        APIGatewayProxyResponseEvent response =
+                buildUserIdentityHandler.handleRequest(testEvent, mockContext);
+        responseBody = OBJECT_MAPPER.readValue(response.getBody(), new TypeReference<>() {});
+
+        assertEquals(403, response.getStatusCode());
+        assertEquals(OAuth2Error.ACCESS_DENIED.getCode(), responseBody.get("error"));
+        assertEquals(
+                OAuth2Error.ACCESS_DENIED
+                        .appendDescription(" - The access token is already revoked")
+                        .getDescription(),
+                responseBody.get("error_description"));
+        verify(mockSessionCredentialsService, never()).deleteSessionCredentials(any());
+        verify(mockAuditService, never()).sendAuditEvent(any());
     }
 
     @Test

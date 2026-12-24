@@ -253,6 +253,9 @@ public class IssueClientAccessTokenHandler
         } catch (IllegalArgumentException e) {
             LOGGER.error(LogHelper.buildErrorMessage("Failed to revoke access token.", e));
             return OAuth2Error.INVALID_GRANT.setDescription("Failed to revoke access token");
+        } catch (ConditionalCheckFailedException e) {
+            LOGGER.error(LogHelper.buildErrorMessage("Access token already revoked.", e));
+            return OAuth2Error.INVALID_GRANT.setDescription(AUTH_CODE_USED_TOO_MANY_TIMES);
         }
     }
 }

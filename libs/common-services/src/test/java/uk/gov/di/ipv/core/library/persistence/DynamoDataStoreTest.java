@@ -259,4 +259,21 @@ class DynamoDataStoreTest {
         assertEquals(
                 authorizationCodeItem.getAuthCode(), requestCaptor.getValue().item().getAuthCode());
     }
+
+    @Test
+    void updateItemIfAttributeNotExistsShouldUpdateWithNestedAttributeNotExistsCondition()
+            throws Exception {
+        dataStore.updateItemIfAttributeNotExists(authorizationCodeItem, "metadata.revokedAt");
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<UpdateItemEnhancedRequest<AuthorizationCodeItem>> requestCaptor =
+                ArgumentCaptor.forClass(UpdateItemEnhancedRequest.class);
+
+        verify(mockDynamoDbTable).updateItem(requestCaptor.capture());
+        assertEquals(
+                "attribute_not_exists(metadata.revokedAt)",
+                requestCaptor.getValue().conditionExpression().expression());
+        assertEquals(
+                authorizationCodeItem.getAuthCode(), requestCaptor.getValue().item().getAuthCode());
+    }
 }
