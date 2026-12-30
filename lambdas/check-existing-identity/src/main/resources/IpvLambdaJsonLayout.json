@@ -86,6 +86,10 @@
     "$resolver": "powertools",
     "field": "function_name"
   },
+  "function_request_id": {
+    "$resolver": "powertools",
+    "field": "function_request_id"
+  },
   "": {
     "$resolver": "powertools"
   }
